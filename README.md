@@ -117,7 +117,6 @@ pygrassreal-sangthong/
 ├── README.md                      # แผนภาพรวมและสรุปโครงการ
 ├── firebase.json                  # การตั้งค่า Firebase Hosting
 ├── index.html                     # หน้า Web App สำหรับเดโมกรรมการ
-├── serve.py                       # Python Local Preview Server
 ├── css/                           # สไตล์การจัดแสดงผลและ UI Theme สีทองสังข์ทอง
 ├── js/                            # โมดูล Three.js, Gemini Nano, Matchanu 2.0 และ Myna AI
 ├── scripts/                       # สคริปต์ประมวลผลและตรวจสอบ Asset
