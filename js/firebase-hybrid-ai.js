@@ -106,7 +106,7 @@ function initFirebaseHybridAI(forceReload = false) {
     firebaseAI = getAI(firebaseApp, { backend: new GoogleAIBackend() });
     hybridModel = getGenerativeModel(firebaseAI, {
       mode: InferenceMode.PREFER_ON_DEVICE,
-      inCloudParams: { model: 'gemini-2.5-flash' }
+      inCloudParams: { model: 'gemini-3.8-flash' }
     });
     return true;
   } catch (err) {
@@ -156,7 +156,7 @@ async function generateHybridReply(promptText, systemPrompt) {
         const isOnDevice = src.includes('device') || src.includes('local');
         const label = isOnDevice
           ? '⚡ On-Device (Gemini Nano via Firebase AI Logic)'
-          : '☁️ Cloud (Gemini 2.5 via Firebase AI Logic)';
+          : '☁️ Cloud (Gemini 3.8 Flash via Firebase AI Logic)';
         updateStatusPill(isOnDevice ? 'on-device' : 'cloud', label);
         return { text, source: isOnDevice ? 'on-device' : 'cloud', label };
       }
