@@ -1,0 +1,617 @@
+// =============================================================================
+// PYGRASSREAL SANGTHONG - MYNA CHAT ENGINE & HYBRID IMAGE GENERATOR
+// Chat Log UI, Intent Router, Gemini/Hanuman Live Chat, Nano Banana Concept Art
+// Depends on: ai-companion.js (showCharFloatingBubble, showMynaFloatingBubble,
+//             playBirdChirp, triggerMynaAcrobatics), concept-art-2d.js
+// =============================================================================
+
+function appendMynaMessage(htmlText, sender) {
+  const container = document.getElementById('myna-messages');
+  if (!container) return;
+
+  const now = new Date();
+  const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+  const msgDiv = document.createElement('div');
+  msgDiv.className = `myna-msg myna-${sender}`;
+
+  const metaDiv = document.createElement('div');
+  metaDiv.className = 'myna-msg-meta';
+
+  if (sender === 'bot') {
+    metaDiv.innerHTML = `<span class="myna-sender-name" style="color: var(--gold-light);">🦜 Golden Myna AI</span> <span class="myna-msg-time">${timeStr}</span>`;
+  } else if (sender === 'user') {
+    metaDiv.innerHTML = `<span class="myna-sender-name" style="color: #38bdf8;">🧑‍🚀 You (Prince Sang)</span> <span class="myna-msg-time">${timeStr}</span>`;
+  } else {
+    metaDiv.innerHTML = `<span class="myna-sender-name" style="color: #34d399;">● System</span> <span class="myna-msg-time">${timeStr}</span>`;
+  }
+
+  const bubbleDiv = document.createElement('div');
+  bubbleDiv.className = 'myna-msg-bubble';
+  bubbleDiv.innerHTML = htmlText;
+
+  const isNearBottom = (container.scrollHeight - container.scrollTop - container.clientHeight) < 80;
+  msgDiv.appendChild(metaDiv);
+  msgDiv.appendChild(bubbleDiv);
+  container.appendChild(msgDiv);
+  if (isNearBottom || sender === 'user') {
+    container.scrollTop = container.scrollHeight;
+  }
+}
+
+function clearMynaMessages() {
+  const container = document.getElementById('myna-messages');
+  if (container) {
+    container.innerHTML = `
+      <div class="myna-msg myna-system">
+        <div class="myna-msg-meta">
+          <span class="myna-sender-name" style="color: #34d399;">● System</span>
+          <span class="myna-msg-time">LOG RESET</span>
+        </div>
+        <div class="myna-msg-bubble" style="border-left-color: #34d399; font-style: italic; color: #94a3b8;">
+          Chat log cleared. Ready for your next command or adventure... 🪶
+        </div>
+      </div>
+    `;
+  }
+}
+
+function switchChatTab() { }
+
+// Vertical height drag-slider & wheel/pointer isolation for Myna Chat HUD
+(function initChatScrollAndDrag() {
+  function setup() {
+    const chatHud = document.getElementById('myna-chat-hud');
+    const dragHandle = document.getElementById('myna-drag-handle');
+    const messageStream = document.getElementById('myna-messages');
+    if (!chatHud || !dragHandle || !messageStream) return;
+
+    chatHud.addEventListener('wheel', (e) => {
+      e.stopPropagation();
+    }, { passive: false });
+
+    chatHud.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+    });
+
+    let isDragging = false;
+    let startY = 0;
+    let startHeight = 160;
+    let hasMoved = false;
+
+    dragHandle.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      hasMoved = false;
+      startY = e.clientY;
+      startHeight = messageStream.offsetHeight || 160;
+      dragHandle.classList.add('dragging');
+      dragHandle.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      e.stopPropagation();
+    });
+
+    dragHandle.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const deltaY = startY - e.clientY;
+      if (Math.abs(deltaY) > 3) hasMoved = true;
+      const newHeight = Math.min(360, Math.max(90, startHeight + deltaY));
+      messageStream.style.height = `${newHeight}px`;
+      messageStream.style.maxHeight = `${newHeight}px`;
+    });
+
+    const endDrag = (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      dragHandle.classList.remove('dragging');
+      try {
+        if (e && e.pointerId) dragHandle.releasePointerCapture(e.pointerId);
+      } catch (_) { }
+
+      if (!hasMoved) {
+        const curH = messageStream.offsetHeight || 160;
+        const targetH = curH > 180 ? 130 : 240;
+        messageStream.style.height = `${targetH}px`;
+        messageStream.style.maxHeight = `${targetH}px`;
+      }
+    };
+
+    dragHandle.addEventListener('pointerup', endDrag);
+    dragHandle.addEventListener('pointercancel', endDrag);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setup);
+  } else {
+    setup();
+  }
+})();
+
+// Main Myna chat command & lore responder (supports English + Thai keywords)
+function talkMynaBird(query) {
+  if (!query || !query.trim()) return;
+  const userText = query.trim();
+
+  appendMynaMessage(userText, 'user');
+  showCharFloatingBubble(`🧑‍🚀 "${userText}"`);
+
+  playBirdChirp();
+  triggerMynaAcrobatics(0.6);
+
+  const lower = userText.toLowerCase();
+  let botReply = '';
+  let shortSpeech = '';
+
+  const wantsImageGen = (
+    lower.includes('เจนรูป') ||
+    lower.includes('สร้างรูป') ||
+    lower.includes('วาดรูป') ||
+    lower.includes('วาดภาพ') ||
+    lower.includes('ภาพร่าง') ||
+    lower.includes('banana') ||
+    lower.includes('concept') ||
+    lower.includes('image') ||
+    lower.includes('generate') ||
+    lower.includes('draw') ||
+    lower.includes('เจนภาพ')
+  );
+
+  if (wantsImageGen) {
+    triggerMynaAcrobatics(1.2);
+    const cleanPrompt = userText
+      .replace(/^(please\s*)?(generate|create|draw|make)\s+(an?\s+)?(image|concept|picture|art)?(\s+of)?\s*/i, '')
+      .replace(/^(ช่วย|กรุณา)?(เจนรูป|สร้างรูป|วาดรูป|วาดภาพ|เจนภาพ)\s*/i, '')
+      .trim() || 'glowing golden conch with intricate thai ornaments';
+    setTimeout(() => {
+      triggerMynaImageGeneration(cleanPrompt);
+    }, 250);
+    return;
+  } else if (lower.includes('summon') || lower.includes('conjure') || lower.includes('เสก') || lower.includes('model') || lower.includes('โมเดล') || lower.includes('matchanu') || lower.includes('มัจฉานุ')) {
+    let targetType = 'conch';
+    if (lower.includes('matchanu') || lower.includes('มัจฉานุ')) targetType = 'matchanu';
+    else if (lower.includes('lotus') || lower.includes('บัว')) targetType = 'lotus';
+    else if (lower.includes('crystal') || lower.includes('gem') || lower.includes('คริสตัล') || lower.includes('ผลึก')) targetType = 'crystal';
+
+    if (typeof summonMatchanuAtPlayer === 'function') {
+      summonMatchanuAtPlayer(targetType);
+    }
+    triggerMynaAcrobatics(1.4);
+    botReply = 'Squawk! At your service, Master! I channeled the <strong>Matchanu 2.0 Engine</strong> to hydrate a 3DGS SPZ model from its Dehydrated Seed right onto the sand ahead of you! Toggle between 3DGS ⇄ Solid 3MF anytime! 🪄✨';
+    shortSpeech = '3D model summoned onto the sand! 🪄✨';
+  } else if (lower.includes('cave') || lower.includes('cavern') || lower.includes('ถ้ำ') || lower.includes('ถ้าทอง') || lower.includes('หินผา') || lower.includes('เรืองแสง') || lower.includes('ถ้ำทอง')) {
+    botReply = 'The giant glowing crystal cave lies to the <strong>Northwest</strong> (X: -32, Z: -18). Turn left and walk straight toward the cliffside to see its grand entrance and blazing campfire! 🪨🔥';
+    shortSpeech = 'Golden Cave is to the left! 🪨';
+  } else if (lower.includes('island') || lower.includes('where') || lower.includes('เกาะ') || lower.includes('ที่ไหน') || lower.includes('สถานที่')) {
+    botReply = 'This enchanted realm is <strong>Crystal Island (Koh Kaeo Phitsadan)</strong> from the classic Thai legend of Sang Thong! Surrounded by azure waves and sea foam, featuring the ancient Bamboo Hut, beachside campfire, and glowing cavern. 🏝️✨';
+    shortSpeech = 'Welcome to Crystal Island! 🏝️';
+  } else if (lower.includes('hut') || lower.includes('bamboo') || lower.includes('ngaw') || lower.includes('กระท่อม') || lower.includes('เงาะ') || lower.includes('เรือนไทย') || lower.includes('บ้าน')) {
+    botReply = 'The traditional <strong>Bamboo Hut (Ngaw Pa Hut)</strong> woven from bamboo and thatch rests against the boulders to the <strong>Northeast</strong> (X: 25, Z: -10), shaded by tall coconut palms! 🛖🌴';
+    shortSpeech = 'The Bamboo Hut is to your right! 🛖';
+  } else if (lower.includes('mantra') || lower.includes('jindamani') || lower.includes('conch') || lower.includes('reveal') || lower.includes('มนต์') || lower.includes('จินดามณี') || lower.includes('หอยสังข์') || lower.includes('ถอดรูป')) {
+    if (typeof toggleGoldenForm === 'function') toggleGoldenForm();
+    botReply = 'The <strong>Jindamani Mantra</strong> is the sacred invocation granted to Prince Sang! I have triggered its golden 3DGS stardust radiance upon the Sacred Conch pedestal for you! 🐚✨';
+    shortSpeech = 'Chanting the Jindamani Mantra! ✨';
+  } else if (lower.includes('fly') || lower.includes('flip') || lower.includes('acrobat') || lower.includes('dance') || lower.includes('บิน') || lower.includes('โชว์') || lower.includes('ตีลังกา') || lower.includes('เล่น') || lower.includes('เต้น')) {
+    triggerMynaAcrobatics(1.2);
+    botReply = 'Squawk! Watch this! Performing a 360-degree aerial barrel roll across Crystal Island sky! Wheee~ 🪶✨';
+    shortSpeech = 'Watch my 360° aerial flip! 🪶';
+  } else if (lower.includes('sun') || lower.includes('sky') || lower.includes('ดวงอาทิตย์') || lower.includes('พระอาทิตย์') || lower.includes('แดด') || lower.includes('ตะวัน')) {
+    botReply = 'The radiant golden sun shines high in the upper-right sky, casting warm light across the sandy beach and rolling ocean waves! ☀️';
+    shortSpeech = 'The sun shines in the upper-right sky! ☀️';
+  } else if (lower.includes('wave') || lower.includes('ocean') || lower.includes('sea') || lower.includes('water') || lower.includes('คลื่น') || lower.includes('ฟอง') || lower.includes('ทะเล') || lower.includes('น้ำ')) {
+    botReply = 'White ocean foam sweeps gently up and down the shoreline waves all around the island—cool and refreshing! 🌊🤍';
+    shortSpeech = 'Refreshing ocean waves along the shore! 🌊';
+  } else if (lower.includes('wildlife') || lower.includes('animal') || lower.includes('deer') || lower.includes('cow') || lower.includes('สัตว์') || lower.includes('กวาง') || lower.includes('วัว') || lower.includes('เนื้อ') || lower.includes('ปลา')) {
+    botReply = 'Drawn by the <strong>Great Jindamani Mantra</strong>, wild deer and forest cattle gather peacefully near the hut and palm trees to graze without fear! 🦌🐂✨';
+    shortSpeech = 'Deer and forest cattle are gathering! 🦌';
+  } else if (lower.includes('raft') || lower.includes('boat') || lower.includes('pier') || lower.includes('bridge') || lower.includes('เรือ') || lower.includes('แพ') || lower.includes('สะพาน')) {
+    botReply = 'A traditional bamboo house-raft floats peacefully over the sea to the <strong>East</strong> (X: 61.5, Z: 49) with a wooden pier extending right from the beach so you can walk aboard! ⛵🌊';
+    shortSpeech = 'The floating bamboo raft is to the east! ⛵';
+  } else if (lower.includes('สวัสดี') || lower.includes('ดีครับ') || lower.includes('ดีจ้า') || lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) {
+    botReply = 'Squawk! Hello Master! Skies are crystal clear above the island today—ready to explore together whenever you are! 🪶';
+    shortSpeech = 'Hello, Master! 🪶';
+  } else if (lower.includes('who') || lower.includes('name') || lower.includes('bird') || lower.includes('ชื่อ') || lower.includes('ใคร') || lower.includes('นก')) {
+    botReply = 'I am the <strong>Golden Myna</strong>, faithful AI companion of Prince Sang—glossy black plumage, bright orange beak, and golden cheek wattles, ready to guide you around Crystal Island! 🦜';
+    shortSpeech = 'I am your Golden Myna AI guide! 🦜';
+  } else {
+    const chatKey = (
+      localStorage.getItem('myna_chat_api_key') ||
+      localStorage.getItem('pygrass_personal_api_key') ||
+      localStorage.getItem('gemini_api_key') ||
+      ''
+    ).trim();
+
+    if (chatKey || window.SangThongHybridAI) {
+      setTimeout(() => {
+        triggerMynaLiveChat(userText, chatKey);
+      }, 200);
+      return;
+    }
+    botReply = `Squawk! Understood, Master! Use WASD to explore the island, try quick chips [1]–[8] above, or click <strong>API</strong> in the top-right panel to enable live AI chat! 🪶✨`;
+    shortSpeech = 'Squawk! Ready when you are, Master! 🪶';
+  }
+
+  setTimeout(() => {
+    appendMynaMessage(botReply, 'bot');
+    showMynaFloatingBubble(shortSpeech || botReply);
+  }, 350);
+}
+
+function toggleMynaChat() {
+  const hud = document.getElementById('myna-chat-hud');
+  const btn = document.getElementById('myna-toggle-btn');
+  if (hud) {
+    const isMin = hud.classList.toggle('minimized');
+    if (btn) {
+      btn.textContent = isMin ? '+' : '−';
+      btn.title = isMin ? 'Expand Chat' : 'Minimize Chat';
+    }
+  }
+}
+
+function handleMynaSubmit(e) {
+  if (e && e.preventDefault) e.preventDefault();
+  const input = document.getElementById('myna-input');
+  if (input && input.value) {
+    const text = input.value;
+    input.value = '';
+    talkMynaBird(text);
+  }
+}
+
+function askMyna(promptText) {
+  const input = document.getElementById('myna-input');
+  if (input) {
+    input.value = promptText;
+  }
+  talkMynaBird(promptText);
+}
+
+// =============================================================================
+// 5. MYNA 2D CONCEPT IMAGE GENERATOR (Nano Banana API / Concept Art Fallback)
+// =============================================================================
+function describeApiFailure(status, bodyText) {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(bodyText || '{}');
+    detail = (parsed && parsed.error && parsed.error.message) || parsed.message || '';
+  } catch (_) {}
+  if (status === 401 || status === 403) return `HTTP ${status}: Invalid API Key or insufficient permissions`;
+  if (status === 402) return 'HTTP 402: API credits exhausted';
+  if (status === 429) return 'HTTP 429: Quota / Rate limit reached';
+  if (status === 404) return `HTTP 404: Model unavailable${detail ? ' (' + detail + ')' : ''}`;
+  if (status >= 500) return `HTTP ${status}: Upstream server error`;
+  return detail ? `HTTP ${status || 'ERR'}: ${detail}` : `HTTP ${status || 'Network/Timeout'}`;
+}
+
+async function fetchWithTimeout(url, options, timeoutMs = 18000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function triggerMynaLiveChat(userText, chatKey) {
+  showMynaFloatingBubble('Squawk! Thinking of a reply... 🪶');
+  const sysPrompt = 'You are the "Golden Myna", a wise, friendly AI bird companion of Prince Sang on Crystal Island in PyGrassReal SangThong. Respond clearly in concise English (max 3-4 sentences), speaking with warm playful character.';
+
+  // 1. Try Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE) or Chrome Gemini Nano first
+  if (window.SangThongHybridAI && typeof window.SangThongHybridAI.generateReply === 'function') {
+    try {
+      const hybridRes = await window.SangThongHybridAI.generateReply(userText, sysPrompt);
+      if (hybridRes && hybridRes.text) {
+        const badgeColor = hybridRes.source === 'on-device' ? '#34d399' : '#38bdf8';
+        const safeHtml = `<div style="font-size:10px;font-weight:700;color:${badgeColor};margin-bottom:3px;">${escapeHtmlForMyna(hybridRes.label)}</div>` +
+          escapeHtmlForMyna(hybridRes.text).replace(/\n/g, '<br>');
+        appendMynaMessage(safeHtml, 'bot');
+        showMynaFloatingBubble(hybridRes.text.length > 75 ? hybridRes.text.slice(0, 75) + '...' : hybridRes.text);
+        return;
+      }
+    } catch (err) {
+      console.warn('[Myna] Hybrid AI router fallback:', err);
+    }
+  }
+
+  if (!chatKey) {
+    const fallbackReply = `Squawk! You asked "<em>${escapeHtmlForMyna(userText)}</em>" — add a <strong>Firebase Config</strong> or <strong>Gemini API Key</strong> in <strong>🔑 API</strong> (or enable Chrome On-Device Gemini Nano) for open-ended AI chat, or tap chips [1]–[8]! 🪶✨`;
+    appendMynaMessage(fallbackReply, 'bot');
+    showMynaFloatingBubble('Tap [1]–[8] or add Firebase / API key for live AI! 🪶');
+    return;
+  }
+
+  let replyText = '';
+  let failReason = '';
+  try {
+    if (chatKey.startsWith('AIza')) {
+      const chatModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      for (const modelName of chatModels) {
+        const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(chatKey)}`;
+        const resp = await fetchWithTimeout(gUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userText }] }]
+          })
+        }, 15000);
+        if (resp.ok) {
+          const data = await resp.json();
+          const parts = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+          replyText = parts.map((p) => p.text || '').join('').trim();
+          if (replyText) break;
+        } else {
+          const errTxt = await resp.text().catch(() => '');
+          failReason = describeApiFailure(resp.status, errTxt);
+          if (resp.status === 401 || resp.status === 403 || resp.status === 429) break;
+        }
+      }
+    } else {
+      const resp = await fetchWithTimeout('https://api.pygrassreal.ai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + chatKey
+        },
+        body: JSON.stringify({
+          model: 'pygrassreal/hanuman1.5',
+          messages: [
+            { role: 'system', content: sysPrompt },
+            { role: 'user', content: userText }
+          ]
+        })
+      }, 15000);
+      if (resp.ok) {
+        const data = await resp.json();
+        replyText = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || '').trim();
+      } else {
+        const errTxt = await resp.text().catch(() => '');
+        failReason = describeApiFailure(resp.status, errTxt);
+      }
+    }
+  } catch (err) {
+    failReason = (err && err.name === 'AbortError') ? 'Request timeout' : 'Network or CORS error';
+    console.warn('[Myna] Live Chat API fallback:', err);
+  }
+
+  if (!replyText) {
+    const reasonHint = failReason ? ` (${failReason})` : '';
+    replyText = `Squawk! Could not reach live AI chat right now${reasonHint} — you can still use chips [1]–[8] or type "generate image ..." to sculpt 3D models anytime! 🪶✨`;
+  }
+
+  const safeHtml = escapeHtmlForMyna(replyText).replace(/\n/g, '<br>');
+  appendMynaMessage(safeHtml, 'bot');
+  showMynaFloatingBubble(replyText.length > 75 ? replyText.slice(0, 75) + '...' : replyText);
+}
+
+async function triggerMynaImageGeneration(prompt) {
+  const statusMsg = `🎨 Generating 2D concept art: "<strong>${escapeHtmlForMyna(prompt)}</strong>" via Nano Banana...`;
+  appendMynaMessage(statusMsg, 'bot');
+  showMynaFloatingBubble('Painting your 2D concept art! 🎨');
+
+  let imageUrl = '';
+  let sourceLabel = 'Nano Banana Studio';
+  let failReason = '';
+  const apiKey = (localStorage.getItem('pygrass_personal_api_key') || localStorage.getItem('gemini_api_key') || '').trim();
+
+  if (apiKey) {
+    try {
+      if (apiKey.startsWith('AIza')) {
+        const imgModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+        for (const modelName of imgModels) {
+          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetchWithTimeout(gUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [{ text: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1' }]
+              }],
+              generationConfig: { responseModalities: ['IMAGE'] }
+            })
+          }, 25000);
+          if (resp.ok) {
+            const gData = await resp.json();
+            const parts = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || [];
+            const imgPart = parts.find((p) => p && p.inlineData && p.inlineData.data);
+            if (imgPart) {
+              const mime = imgPart.inlineData.mimeType || 'image/png';
+              imageUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
+              sourceLabel = 'Gemini Nano Banana (Live)';
+              break;
+            }
+            failReason = 'No image returned by model';
+          } else {
+            const errTxt = await resp.text().catch(() => '');
+            failReason = describeApiFailure(resp.status, errTxt);
+            if (resp.status === 401 || resp.status === 403 || resp.status === 429) break;
+          }
+        }
+      } else {
+        const resp = await fetchWithTimeout('https://api.pygrassreal.ai/v1/images/generations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiKey
+          },
+          body: JSON.stringify({
+            prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture',
+            model: 'gemini-2.5-flash-image',
+            aspect_ratio: '1:1'
+          })
+        }, 25000);
+        if (resp.ok) {
+          const data = await resp.json();
+          const urlCandidate = (data && data.data && data.data[0] && (data.data[0].url || (data.data[0].b64_json ? 'data:image/png;base64,' + data.data[0].b64_json : ''))) || '';
+          if (urlCandidate) {
+            imageUrl = urlCandidate;
+            sourceLabel = 'Nano Banana API (Live)';
+          } else {
+            failReason = 'API returned no image URL';
+          }
+        } else {
+          const errTxt = await resp.text().catch(() => '');
+          failReason = describeApiFailure(resp.status, errTxt);
+        }
+      }
+    } catch (err) {
+      failReason = (err && err.name === 'AbortError') ? 'Request timeout' : 'Network or CORS error';
+      console.warn('[Myna] Live Nano Banana API fallback to Concept Canvas:', err);
+    }
+  }
+
+  if (!imageUrl) {
+    if (apiKey && failReason) {
+      appendMynaMessage(`⚠️ Live image generation fell back (${escapeHtmlForMyna(failReason)}) — synthesized a 2D concept image locally so you can still drag it to Slot E!`, 'bot');
+    }
+    imageUrl = renderProceduralConceptArt2D(prompt);
+    sourceLabel = 'Nano Banana Local Concept';
+  }
+
+  appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel);
+  showMynaFloatingBubble('Concept art ready! Drag it into Slot E! 🪄');
+}
+
+function escapeHtmlForMyna(str) {
+  return String(str || '').replace(/[&<>"']/g, (m) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[m]));
+}
+
+function bindIdolImageDragHandlers(cardEl, imgEl, imageUrl, prompt, onDragStartExtra) {
+  const onDragStartHandler = (e) => {
+    window.__draggedIdolImage = { url: imageUrl, prompt: prompt };
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'copy';
+      try {
+        e.dataTransfer.setData('text/uri-list', imageUrl);
+        e.dataTransfer.setData('text/plain', imageUrl);
+        e.dataTransfer.setData('application/x-myna-idol', JSON.stringify({ url: imageUrl, prompt: prompt }));
+      } catch (_) {}
+    }
+    const slotE = document.getElementById('matchanu-summon-btn');
+    if (slotE) slotE.classList.add('drop-hover');
+    if (typeof onDragStartExtra === 'function') onDragStartExtra();
+  };
+
+  const onDragEndHandler = () => {
+    const slotE = document.getElementById('matchanu-summon-btn');
+    if (slotE) slotE.classList.remove('drop-hover');
+  };
+
+  if (cardEl) {
+    cardEl.addEventListener('dragstart', onDragStartHandler);
+    cardEl.addEventListener('dragend', onDragEndHandler);
+  }
+  if (imgEl) {
+    imgEl.addEventListener('dragstart', onDragStartHandler);
+    imgEl.addEventListener('dragend', onDragEndHandler);
+  }
+}
+
+window.downloadImageFileToDevice = async function (imageUrl, nameHint = 'sangthong_art') {
+  if (!imageUrl) return;
+  const safeBase = String(nameHint || 'sangthong_art').replace(/[^a-zA-Z0-9ก-๙_-]+/g, '_').slice(0, 40) || 'sangthong_art';
+  const fileName = `${safeBase}_${Date.now()}.png`;
+  let hrefUrl = imageUrl;
+  let revokeAfter = false;
+
+  try {
+    if (!imageUrl.startsWith('data:')) {
+      const resp = await fetch(imageUrl);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        hrefUrl = URL.createObjectURL(blob);
+        revokeAfter = true;
+      }
+    }
+  } catch (err) {
+    console.warn('[Save Image] Direct link fallback:', err);
+  }
+
+  const a = document.createElement('a');
+  a.href = hrefUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  if (revokeAfter) {
+    setTimeout(() => URL.revokeObjectURL(hrefUrl), 2000);
+  }
+
+  if (typeof showCharFloatingBubble === 'function') {
+    showCharFloatingBubble(`💾 Saved ${fileName} to your device!`);
+  }
+};
+
+function appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel) {
+  if (typeof window.saveGeneratedImageToLocalBag === 'function') {
+    window.saveGeneratedImageToLocalBag(imageUrl, prompt, sourceLabel);
+  }
+
+  const container = document.getElementById('myna-chat-messages');
+  if (!container) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'myna-msg bot';
+
+  const card = document.createElement('div');
+  card.className = 'myna-gen-img-card';
+  card.draggable = true;
+  card.title = 'Drag onto Slot (E) button or the 3D beach to generate a 3D Idol!';
+
+  const safePrompt = escapeHtmlForMyna(prompt);
+  card.innerHTML = `
+    <div style="font-size:11px; color:#facc15; font-weight:700; margin-bottom:4px;">🎨 ${escapeHtmlForMyna(sourceLabel)}</div>
+    <img class="myna-gen-img-preview" src="${imageUrl}" alt="${safePrompt}" draggable="true" />
+    <div style="font-size:11px; color:#e2e8f0; margin:5px 0 4px;">Saved to Local Vault • Drag into <b>Slot E</b> or click below!</div>
+    <div class="myna-gen-img-actions">
+      <button type="button" class="myna-send-e-btn">⚡ Send to Slot E (3D)</button>
+      <button type="button" class="myna-save-btn" title="Save PNG to your device">💾 Save</button>
+    </div>
+  `;
+
+  bindIdolImageDragHandlers(card, card.querySelector('img'), imageUrl, prompt);
+
+  const sendBtn = card.querySelector('.myna-send-e-btn');
+  if (sendBtn) {
+    sendBtn.addEventListener('click', () => {
+      if (typeof window.sendGeneratedImageToSlotE === 'function') {
+        window.sendGeneratedImageToSlotE(imageUrl, prompt);
+      }
+    });
+  }
+
+  const saveBtn = card.querySelector('.myna-save-btn');
+  if (saveBtn) {
+    saveBtn.addEventListener('click', () => {
+      window.downloadImageFileToDevice(imageUrl, prompt);
+    });
+  }
+
+  wrapper.appendChild(card);
+  container.appendChild(wrapper);
+  container.scrollTop = container.scrollHeight;
+}
+
+// Drag-and-drop image import directly into the Myna chat HUD
+(function setupMynaChatImageDrop() {
+  const hud = document.getElementById('myna-chat-hud');
+  if (!hud) return;
+  hud.addEventListener('dragover', (e) => {
+    e.preventDefault();
+  });
+  hud.addEventListener('drop', (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    e.preventDefault();
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        appendGeneratedImageCardToMyna(reader.result, file.name, 'Imported Image (Ready for Slot E)');
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+})();

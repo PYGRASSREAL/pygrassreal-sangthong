@@ -1,0 +1,202 @@
+// =============================================================================
+// PYGRASSREAL SANGTHONG - FIREBASE AI LOGIC HYBRID INFERENCE & APP CHECK MODULE
+// Routes prompts between On-Device Gemini Nano (Chrome) & Cloud Gemini via
+// Firebase AI Logic SDK (InferenceMode.PREFER_ON_DEVICE) + Firebase App Check.
+// =============================================================================
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-app-check.js';
+import { getAI, getGenerativeModel, GoogleAIBackend, InferenceMode } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-ai.js';
+
+const LS_FIREBASE_CFG_KEY = 'sangthong_firebase_config';
+const LS_APPCHECK_SITE_KEY = 'sangthong_appcheck_site_key';
+
+let firebaseApp = null;
+let appCheckInstance = null;
+let firebaseAI = null;
+let hybridModel = null;
+let lastKnownSource = 'detecting';
+
+function readStoredFirebaseConfig() {
+  if (window.SANGTHONG_FIREBASE_CONFIG && window.SANGTHONG_FIREBASE_CONFIG.apiKey) {
+    return window.SANGTHONG_FIREBASE_CONFIG;
+  }
+  try {
+    const raw = localStorage.getItem(LS_FIREBASE_CFG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && parsed.apiKey && parsed.projectId) {
+      return parsed;
+    }
+  } catch (_) {}
+  return null;
+}
+
+function updateStatusPill(mode, text) {
+  lastKnownSource = mode;
+  const pill = document.getElementById('hybrid-ai-status-pill');
+  if (!pill) return;
+  pill.classList.remove('is-ondevice', 'is-cloud', 'is-local');
+  if (mode === 'on-device') {
+    pill.classList.add('is-ondevice');
+  } else if (mode === 'cloud') {
+    pill.classList.add('is-cloud');
+  } else {
+    pill.classList.add('is-local');
+  }
+  pill.textContent = text;
+}
+
+async function checkChromeOnDeviceNano() {
+  try {
+    if (typeof window.LanguageModel !== 'undefined' && typeof window.LanguageModel.availability === 'function') {
+      const status = await window.LanguageModel.availability();
+      if (status === 'available' || status === 'readily' || status === 'downloadable') {
+        return status;
+      }
+    }
+    if (window.ai && window.ai.languageModel && typeof window.ai.languageModel.capabilities === 'function') {
+      const caps = await window.ai.languageModel.capabilities();
+      if (caps && caps.available && caps.available !== 'no') {
+        return caps.available;
+      }
+    }
+  } catch (_) {}
+  return 'unavailable';
+}
+
+function initFirebaseHybridAI(forceReload = false) {
+  if (forceReload) {
+    hybridModel = null;
+    firebaseAI = null;
+  }
+  const cfg = readStoredFirebaseConfig();
+  if (!cfg) {
+    return false;
+  }
+
+  try {
+    const existing = getApps();
+    firebaseApp = existing.length > 0 ? existing[0] : initializeApp(cfg);
+
+    // Enable App Check Debug Token on localhost or when no Enterprise site key is supplied
+    const siteKey = (localStorage.getItem(LS_APPCHECK_SITE_KEY) || '').trim();
+    if (!siteKey || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    }
+
+    if (!appCheckInstance) {
+      appCheckInstance = initializeAppCheck(firebaseApp, {
+        provider: new ReCaptchaEnterpriseProvider(siteKey || '6LdPlaceholderDebugSiteKey000000000000'),
+        isTokenAutoRefreshEnabled: true
+      });
+    }
+
+    firebaseAI = getAI(firebaseApp, { backend: new GoogleAIBackend() });
+    hybridModel = getGenerativeModel(firebaseAI, {
+      mode: InferenceMode.PREFER_ON_DEVICE,
+      inCloudParams: { model: 'gemini-2.5-flash' }
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firebase Hybrid AI] Initialization skipped/failed:', err);
+    hybridModel = null;
+    return false;
+  }
+}
+
+async function runChromeNanoPrompt(promptText, systemPrompt) {
+  const fullPrompt = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
+  if (typeof window.LanguageModel !== 'undefined' && typeof window.LanguageModel.create === 'function') {
+    const session = await window.LanguageModel.create({
+      initialPrompts: systemPrompt ? [{ role: 'system', content: systemPrompt }] : undefined
+    });
+    try {
+      const reply = await session.prompt(promptText);
+      return (reply || '').trim();
+    } finally {
+      if (typeof session.destroy === 'function') session.destroy();
+    }
+  }
+  if (window.ai && window.ai.languageModel && typeof window.ai.languageModel.create === 'function') {
+    const session = await window.ai.languageModel.create({ systemPrompt });
+    try {
+      const reply = await session.prompt(fullPrompt);
+      return (reply || '').trim();
+    } finally {
+      if (typeof session.destroy === 'function') session.destroy();
+    }
+  }
+  return '';
+}
+
+async function generateHybridReply(promptText, systemPrompt) {
+  // 1. Primary path: Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE + App Check)
+  if (!hybridModel) initFirebaseHybridAI(false);
+  if (hybridModel) {
+    try {
+      const combined = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
+      const result = await hybridModel.generateContent(combined);
+      const response = result && result.response;
+      const text = response && typeof response.text === 'function' ? response.text().trim() : '';
+      if (text) {
+        const src = String((response && (response.inferenceSource || result.inferenceSource)) || '').toLowerCase();
+        const isOnDevice = src.includes('device') || src.includes('local');
+        const label = isOnDevice
+          ? '⚡ On-Device (Gemini Nano via Firebase AI Logic)'
+          : '☁️ Cloud (Gemini 2.5 via Firebase AI Logic)';
+        updateStatusPill(isOnDevice ? 'on-device' : 'cloud', label);
+        return { text, source: isOnDevice ? 'on-device' : 'cloud', label };
+      }
+    } catch (err) {
+      console.warn('[Firebase AI Logic] Hybrid fallback triggered:', err);
+    }
+  }
+
+  // 2. Direct Chrome On-Device Gemini Nano path (works 100% offline without Firebase config)
+  const nanoStatus = await checkChromeOnDeviceNano();
+  if (nanoStatus === 'available' || nanoStatus === 'readily') {
+    try {
+      const text = await runChromeNanoPrompt(promptText, systemPrompt);
+      if (text) {
+        const label = '⚡ On-Device (Chrome Gemini Nano)';
+        updateStatusPill('on-device', label);
+        return { text, source: 'on-device', label };
+      }
+    } catch (err) {
+      console.warn('[Chrome Gemini Nano] On-device prompt fallback:', err);
+    }
+  }
+
+  return null;
+}
+
+async function refreshHybridStatusPill() {
+  const hasFirebase = initFirebaseHybridAI(false);
+  const nanoStatus = await checkChromeOnDeviceNano();
+  if (nanoStatus === 'available' || nanoStatus === 'readily') {
+    updateStatusPill(
+      'on-device',
+      hasFirebase ? '⚡ Hybrid Ready: On-Device Nano + Firebase Cloud' : '⚡ On-Device: Chrome Gemini Nano Ready'
+    );
+  } else if (hasFirebase) {
+    updateStatusPill('cloud', '☁️ Cloud Ready: Firebase AI Logic + App Check');
+  } else if ((localStorage.getItem('myna_chat_api_key') || localStorage.getItem('pygrass_personal_api_key') || '').trim()) {
+    updateStatusPill('cloud', '☁️ Cloud Ready: Direct Gemini API');
+  } else {
+    updateStatusPill('local', '🪶 Hybrid Mode: Local Engine (Add Firebase / Key for Cloud)');
+  }
+}
+
+window.SangThongHybridAI = {
+  init: initFirebaseHybridAI,
+  refreshStatus: refreshHybridStatusPill,
+  updateStatusPill,
+  generateReply: generateHybridReply,
+  getLastSource: () => lastKnownSource
+};
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', refreshHybridStatusPill);
+} else {
+  refreshHybridStatusPill();
+}

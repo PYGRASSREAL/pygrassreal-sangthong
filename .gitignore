@@ -1,0 +1,30 @@
+# Internal planning & prompt docs (KEEP LOCAL ONLY - NEVER PUBLISH)
+DEMO_VIDEO_1MIN_PLAN.md
+DEVPOST_SUBMISSION_PLAN.md
+IMAGE_PROMPTS_3_STORIES.md
+
+# Local environment & secret files (NEVER COMMIT)
+.env
+.env*
+*.local
+
+# User local API key .txt files (NEVER COMMIT)
+sangthong-api.txt
+*-api.txt
+*-keys.txt
+*.secrets.txt
+
+# Firebase & Build Artifacts
+.firebase/
+firebase-debug.log*
+node_modules/
+
+# Python / OS / Editor
+__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

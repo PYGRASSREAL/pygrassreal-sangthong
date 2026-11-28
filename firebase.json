@@ -1,0 +1,27 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "**/*-api.txt",
+      "**/*-keys.txt",
+      "**/*.secrets.txt",
+      "DEMO_VIDEO_1MIN_PLAN.md",
+      "DEVPOST_SUBMISSION_PLAN.md",
+      "IMAGE_PROMPTS_3_STORIES.md"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(glb|webp|py3s)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      }
+    ]
+  }
+}

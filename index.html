@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PyGrassReal SangThong | Hybrid Spatial AI (Google & Firebase)</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="assets/pygrassreal-logo.png">
+
+  <!-- Three.js + OrbitControls + GLTFLoader + DRACOLoader -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"
+    crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"
+    crossorigin="anonymous"></script>
+  <!-- GaussianSplats3D DropInViewer + Three.js r128 HalfFloat Polyfill -->
+  <script>
+    if (typeof THREE !== 'undefined' && THREE.DataUtils && !THREE.DataUtils.fromHalfFloat) {
+      THREE.DataUtils.fromHalfFloat = function (val) {
+        var s = (val & 0x8000) >> 15;
+        var e = (val & 0x7C00) >> 10;
+        var f = val & 0x03FF;
+        if (e === 0) return (s ? -1 : 1) * Math.pow(2, -14) * (f / 1024);
+        if (e === 0x1F) return f ? NaN : (s ? -1 : 1) * Infinity;
+        return (s ? -1 : 1) * Math.pow(2, e - 15) * (1 + f / 1024);
+      };
+    }
+  </script>
+  <script src="js/libs/gaussian-splats-3d.umd.js?v=20261128"></script>
+
+  <!-- Modular CSS with Cache Buster -->
+  <link rel="stylesheet" href="css/style.css?v=20261128_v12_py3s_compare">
+</head>
+
+<body>
+
+  <!-- Top Master Progress Indicator with Track -->
+  <div class="top-progress-track">
+    <div class="top-progress-bar" id="progress-bar"></div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="header-bar">
+    <a href="#" class="brand">
+      <img class="brand-logo-img" src="assets/pygrassreal-logo.png" alt="PyGrassReal Brand Logo" />
+      <div>
+        <div class="brand-title">PyGrassReal SangThong</div>
+        <div style="font-size: 11px; color: var(--text-muted);">Hybrid Spatial AI • Google & Firebase #BuildHybridAI
+          2026</div>
+      </div>
+    </a>
+
+    <!-- Stage Navigation Buttons -->
+    <nav class="stage-selector">
+      <button class="stage-btn active" id="btn-nav-stage1" onclick="jumpToStage(1)">
+        <span>Stage 1: Glowing Cavern &amp; Crystal Slippers</span>
+      </button>
+      <button class="stage-btn" id="btn-nav-stage2" onclick="jumpToStage(2)">
+        <span>Stage 2: Golden Reveal</span>
+      </button>
+      <button class="stage-btn gold-btn" id="btn-nav-stage3" onclick="jumpToStage(3)">
+        <span>🎮 Preview 3D</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- Cinema Stage Overlay (Top Left) -->
+  <div class="cinema-header">
+    <div class="cinema-badge" id="cinema-badge">PROLOGUE: THE ENCHANTED CAVERN</div>
+    <h1 class="cinema-title" id="cinema-title">Jindamani Mantra &amp; 3D Parametric Seed</h1>
+    <div class="cinema-desc" id="cinema-desc">
+      Meditating inside the enchanted cavern, Prince Sang extracts spatial geometry parameters locally via On-Device
+      Gemini Nano into an ultra-compact Dehydrated Seed (&lt;10 MB), ready to soar across the cloud bridge with crystal
+      slippers.
+    </div>
+  </div>
+
+  <!-- Master Stage Viewport Container -->
+  <div class="master-stage-container">
+    <!-- 2D Canvas for High-Performance WebP Frame Streaming -->
+    <canvas id="scroll-canvas-layer" width="1280" height="720"
+      style="background: url('assets/scroll_webp/clip_01/frame_0000.webp') center top/cover no-repeat;"></canvas>
+
+    <!-- Seamless Looping Overlay (Shows when scroll stops at the end of each stage) -->
+    <img id="loop-overlay" src="assets/loops/loop_stage_1.webp" alt="Stage Loop" />
+
+    <!-- 3D Three.js Layer for Stage 3 / Preview Studio -->
+    <div id="threejs-layer"></div>
+
+    <!-- 3D View Loading Spinner Overlay -->
+    <div id="studio-3d-loader" class="studio-3d-loader">
+      <div class="loader-orbit-wrap">
+        <div class="loader-ring-outer"></div>
+        <div class="loader-ring-inner"></div>
+        <div class="loader-core-icon">🐚</div>
+      </div>
+      <div class="loader-title">Opening Interactive 3D Studio...</div>
+      <div class="loader-sub" id="loader-3d-status">Preparing WebGL Shaders &amp; 3DGS Models</div>
+    </div>
+
+    <div class="vignette"></div>
+  </div>
+
+  <!-- On-Screen WASD HUD Controller -->
+  <div class="wasd-controller-hud" id="wasd-hud">
+    <div class="wasd-hud-header">
+      <div class="wasd-hud-title">
+        <span>🎮</span>
+        <span>WASD</span>
+      </div>
+      <button class="btn-cam-pill active" id="btn-cam-mode" onclick="toggleCameraMode()"
+        title="Switch Camera Mode: Follow / Orbit (or press C)">
+        <span class="cam-dot"></span>
+        <span id="cam-mode-text">Follow</span>
+      </button>
+    </div>
+    <div class="wasd-grid">
+      <div class="wasd-key" id="key-w" onpointerdown="setVirtualKey('w', true)" onpointerup="setVirtualKey('w', false)"
+        onpointerleave="setVirtualKey('w', false)">W</div>
+      <div class="wasd-row">
+        <div class="wasd-key" id="key-a" onpointerdown="setVirtualKey('a', true)"
+          onpointerup="setVirtualKey('a', false)" onpointerleave="setVirtualKey('a', false)">A</div>
+        <div class="wasd-key" id="key-s" onpointerdown="setVirtualKey('s', true)"
+          onpointerup="setVirtualKey('s', false)" onpointerleave="setVirtualKey('s', false)">S</div>
+        <div class="wasd-key" id="key-d" onpointerdown="setVirtualKey('d', true)"
+          onpointerup="setVirtualKey('d', false)" onpointerleave="setVirtualKey('d', false)">D</div>
+      </div>
+      <div class="wasd-key wasd-wide-key" id="key-shift" onpointerdown="setVirtualKey('shift', true)"
+        onpointerup="setVirtualKey('shift', false)" onpointerleave="setVirtualKey('shift', false)">SHIFT : SPRINT</div>
+      <div class="wasd-key wasd-wide-key" id="key-space" onpointerdown="setVirtualKey('space', true)"
+        onpointerup="setVirtualKey('space', false)" onpointerleave="setVirtualKey('space', false)">SPACE : JUMP</div>
+      <button type="button" class="wasd-key wasd-wide-key wasd-warp-btn" id="btn-warp-conch"
+        onclick="warpToSacredConch()" title="Warp back to the Sacred Golden Conch (Press H)">
+        🐚 CONCH HOME (H)
+      </button>
+    </div>
+  </div>
+
+  <!-- AI Myna Bird Gaming Chat Studio -->
+  <div class="myna-chat-hud" id="myna-chat-hud">
+    <!-- Top Drag & Slide Handle for scrolling/resizing chat up & down -->
+    <div class="myna-drag-handle" id="myna-drag-handle" title="Click or drag to resize chat height">
+      <span class="myna-handle-bar"></span>
+    </div>
+
+    <div class="myna-chat-body" id="myna-chat-body">
+      <div class="hybrid-ai-status-pill is-local" id="hybrid-ai-status-pill"
+        title="Firebase AI Logic Hybrid Inference Status (On-Device Gemini Nano ⇄ Cloud)">⚡ Hybrid AI: Detecting...</div>
+      <!-- Game Style Message Stream -->
+      <div class="myna-message-stream" id="myna-messages">
+        <div class="myna-msg myna-bot">
+          <div class="myna-msg-meta">
+            <span class="myna-sender-name" style="color: var(--gold-light);">🦜 Golden Myna Companion</span>
+            <span class="myna-msg-time">ONLINE</span>
+          </div>
+          <div class="myna-msg-bubble">
+            <strong>Squawk! Greetings, Master!</strong> I am your wise AI companion. Ask me about Crystal Island, the
+            Golden Cave, the Jindamani Mantra, or ask me to generate 2D concept art &amp; 3D models! 🪶✨
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick RPG Dialogue Choices -->
+      <div class="myna-chips">
+        <button class="myna-chip" onclick="askMyna('Where is this island?')"><span class="chip-num">[1]</span> 🏝️
+          Where are we?</button>
+        <button class="myna-chip" onclick="askMyna('Where is the Golden Cave?')"><span class="chip-num">[2]</span> 🪨
+          Golden Cave?</button>
+        <button class="myna-chip" onclick="askMyna('Show me the Ngaw Pa hut')"><span class="chip-num">[3]</span> 🛖
+          Bamboo Hut</button>
+        <button class="myna-chip" onclick="askMyna('What is the Jindamani Mantra?')"><span class="chip-num">[4]</span>
+          🐚
+          Jindamani Mantra</button>
+        <button class="myna-chip" onclick="askMyna('Do an aerial flip!')"><span class="chip-num">[5]</span> ✨
+          Fly &amp; Flip!</button>
+        <button class="myna-chip" onclick="askMyna('Tell me about the island wildlife')"><span
+            class="chip-num">[6]</span> 🦌
+          Island Wildlife</button>
+        <button class="myna-chip" onclick="askMyna('Summon Matchanu 3DGS model on the sand')"><span
+            class="chip-num">[7]</span> ✨
+          Summon 3D Model</button>
+        <button class="myna-chip" onclick="askMyna('Generate image of a glowing golden conch')"><span
+            class="chip-num">[8]</span> 🎨
+          Generate 2D (Nano Banana)</button>
+      </div>
+
+      <!-- Game Chat Command Input Form -->
+      <form class="myna-input-form" onsubmit="handleMynaSubmit(event)">
+        <input type="text" class="myna-input" id="myna-input"
+          placeholder="Chat or type 'generate image ...' then drag to Slot E" autocomplete="off" />
+        <button type="submit" class="myna-send-btn" id="myna-send-btn">
+          <span>ENTER ↵</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3D Floating Speech Bubble for Character -->
+  <div class="speech-bubble-3d char-bubble" id="char-floating-bubble">
+    <div class="speech-bubble-content" id="char-bubble-text">Hello, Myna!</div>
+    <div class="speech-bubble-tail"></div>
+  </div>
+
+  <!-- 3D Floating Speech Bubble for Myna Bird -->
+  <div class="speech-bubble-3d myna-bubble" id="myna-floating-bubble">
+    <div class="speech-bubble-content" id="myna-bubble-text">Squawk! Greetings, Master! 🪶</div>
+    <div class="speech-bubble-tail"></div>
+  </div>
+
+  <!-- Matchanu 2.0 Spatial Studio Panel -->
+  <div class="matchanu-studio-panel" id="matchanu-studio-panel">
+    <div class="matchanu-panel-header">
+      <div class="matchanu-title">
+        <span class="matchanu-badge">#BuildHybridAI</span>
+      </div>
+      <div class="matchanu-header-actions">
+        <button class="matchanu-help-btn" id="matchanu-help-btn" onclick="openMatchanuHelpModal()"
+          title="User Guide (Google API, fal.ai, Key E, Move/Rotate/Scale)">
+          <svg class="help-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+            <line x1="12" y1="17" x2="12.01" y2="17"></line>
+          </svg>
+          <span>Help</span>
+        </button>
+        <button class="matchanu-key-btn" id="matchanu-key-btn" onclick="openMatchanuApiKeyModal()"
+          title="Set API Keys in Browser (fal.ai / Nano Banana / Gemini)">
+          <span class="key-status-dot" aria-hidden="true"></span>
+          <svg class="key-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7.5" cy="15.5" r="4.5"></circle>
+            <path d="m21 2-9.6 9.6"></path>
+            <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
+          </svg>
+          <span class="key-label">API</span>
+        </button>
+        <button class="matchanu-toggle-btn" id="matchanu-panel-toggle" onclick="toggleMatchanuPanel()"
+          title="Minimize / Expand Panel">−</button>
+      </div>
+    </div>
+
+    <div class="matchanu-panel-body" id="matchanu-panel-body">
+      <!-- Main Summon Action & Idol Image Drop Slot (E) -->
+      <button class="matchanu-summon-btn" id="matchanu-summon-btn" onclick="togglePlacementMode()"
+        ondragover="onSlotEDragOver(event)" ondragleave="onSlotEDragLeave(event)" ondrop="onSlotEDrop(event)"
+        title="Point &amp; place 3D model (Press E) or drop a 2D image here to generate a fal.ai 3D Idol">
+        <span class="btn-sparkle">🪄</span>
+        <span>Summon on Sand (Press E)</span>
+      </button>
+      <div class="matchanu-e-drophint" id="matchanu-e-drophint">📥 Drag a 2D image onto <strong>(E)</strong> or the sand
+        to generate a 3D Idol (fal.ai)</div>
+
+      <!-- Preset Model Selector -->
+      <div class="matchanu-section-label">Select Model (Click or Drag onto Sand):</div>
+      <div class="matchanu-model-grid">
+        <button class="matchanu-chip active" id="model-chip-conch" onclick="selectMatchanuModel('conch')"
+          onpointerdown="onModelChipPointerDown('conch', event)" title="Click or drag onto the 3D sand">🐚 Golden
+          Conch</button>
+        <button class="matchanu-chip" id="model-chip-matchanu" onclick="selectMatchanuModel('matchanu')"
+          onpointerdown="onModelChipPointerDown('matchanu', event)" title="Click or drag onto the 3D sand">🐒
+          Matchanu</button>
+        <button class="matchanu-chip" id="model-chip-lotus" onclick="selectMatchanuModel('lotus')"
+          onpointerdown="onModelChipPointerDown('lotus', event)" title="Click or drag onto the 3D sand">🪷 Sky
+          Lotus</button>
+        <button class="matchanu-chip" id="model-chip-crystal" onclick="selectMatchanuModel('crystal')"
+          onpointerdown="onModelChipPointerDown('crystal', event)" title="Click or drag onto the 3D sand">💎 Jindamani
+          Gem</button>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="matchanu-section-label">Render Mode (Press T to Toggle):</div>
+      <div class="matchanu-mode-tabs">
+        <button class="matchanu-tab-btn active" id="matchanu-btn-splat" onclick="setMatchanuDisplayMode('splat')">
+          <span>✨ 3DGS (SPZ)</span>
+        </button>
+        <button class="matchanu-tab-btn" id="matchanu-btn-print" onclick="setMatchanuDisplayMode('print')">
+          <span>🖨️ Solid (3MF)</span>
+        </button>
+      </div>
+
+      <!-- Utility Actions -->
+      <div class="matchanu-util-row">
+        <button class="matchanu-util-btn" onclick="toggleMatchanuWireframe()" title="Toggle View Collision Wireframe">
+          <span>🌐 View Collision</span>
+        </button>
+        <button class="matchanu-util-btn" onclick="exportMatchanuPy3s()"
+          title="Download Single-Container .py3s for 3D Printing">
+          <span>💾 Export .py3s</span>
+        </button>
+      </div>
+
+      <!-- Placed Items & Local Image Bag Row -->
+      <div class="matchanu-bag-row">
+        <button class="matchanu-bag-btn" id="matchanu-bag-btn" onclick="togglePlacedItemsModal()"
+          title="Open 3D Models Bag (Press B or SHIFT+Click on model)">
+          <span class="bag-icon">🎒</span>
+          <span class="bag-text">3D Bag</span>
+          <span class="bag-badge" id="placed-models-badge">0 items</span>
+        </button>
+        <button class="matchanu-bag-btn matchanu-imgbag-btn" id="matchanu-imgbag-btn" onclick="toggleImageBagModal()"
+          title="Open Local 2D Image Bag (Drag to Slot E or Save .png)">
+          <span class="bag-icon">🖼️</span>
+          <span class="bag-text">Images</span>
+          <span class="bag-badge" id="image-bag-badge">0 imgs</span>
+        </button>
+      </div>
+
+      <div class="matchanu-engine-specs" style="justify-content: flex-end;">
+        <span>Slicer: <strong>Creality Print 7.2</strong></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating 3D Model Transform Toolbar (Move, Rotate, Scale, Bin) -->
+  <div id="model-transform-toolbar" class="model-transform-toolbar" style="display: none;">
+    <div class="transform-toolbar-header">
+      <span id="transform-target-label">🐚 Golden Conch 2.0</span>
+      <button class="transform-close-btn" onclick="deselectAllModels()" title="Deselect (Esc)">✕</button>
+    </div>
+    <div class="transform-btn-row">
+      <button class="transform-btn" id="btn-tf-move" onclick="setTransformMode('move')" title="Move model across sand">
+        <span class="tf-icon">✥</span>
+        <span>Move</span>
+      </button>
+      <button class="transform-btn" id="btn-tf-rotate" onclick="setTransformMode('rotate')" title="Rotate model 360°">
+        <span class="tf-icon">↻</span>
+        <span>Rotate</span>
+      </button>
+      <button class="transform-btn" id="btn-tf-scale" onclick="setTransformMode('scale')" title="Scale model size">
+        <span class="tf-icon">⤢</span>
+        <span>Scale</span>
+      </button>
+      <button class="transform-btn danger" id="btn-tf-bin" onclick="deleteActiveSelectedModel()"
+        title="Delete selected model (Delete)">
+        <span class="tf-icon">🗑️</span>
+        <span>Bin</span>
+      </button>
+    </div>
+    <div class="transform-sub-control" id="transform-sub-control" style="display: none;">
+      <span class="tf-sub-label" id="tf-sub-label">Rotation: 0°</span>
+      <input type="range" id="tf-sub-slider" class="tf-sub-slider" min="0" max="360" step="1" value="0"
+        oninput="onTransformSliderInput(this.value)">
+    </div>
+    <div class="transform-hint-text" id="transform-hint-text" style="display: none;"></div>
+  </div>
+
+  <!-- Modal: Placed 3D Models Inventory Bag -->
+  <div id="placed-items-modal" class="placed-items-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="togglePlacedItemsModal(false)"></div>
+    <div class="modal-glass-container">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-icon">🎒</span>
+          <div>
+            <h3 class="modal-title">3D Scene Inventory Bag</h3>
+            <p class="modal-subtitle">All summoned 3D models on the beach • Select, inspect or remove freely</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="togglePlacedItemsModal(false)" title="Close Window">✕</button>
+      </div>
+
+      <!-- Action Toolbar -->
+      <div class="modal-toolbar">
+        <label class="select-all-label">
+          <input type="checkbox" id="modal-select-all-cb" onchange="toggleSelectAllPlacedItems(this.checked)">
+          <span>Select All</span>
+        </label>
+        <div class="modal-action-btns">
+          <button class="modal-delete-btn" id="modal-delete-selected-btn" onclick="deleteSelectedPlacedItems()" disabled
+            title="Delete selected models">
+            <span>🗑️ Delete (<span id="modal-selected-count">0</span>)</span>
+          </button>
+          <button class="modal-clear-btn" onclick="clearAllPlacedItems()" title="Clear all models from scene">
+            <span>🧹 Clear All</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Item List Container -->
+      <div class="modal-items-list" id="modal-items-list">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <!-- Footer Info -->
+      <div class="modal-footer">
+        <span>💡 Drag top bar to move window • Walk with WASD &amp; orbit camera anytime</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Local 2D Image Bag -->
+  <div id="image-bag-modal" class="placed-items-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="toggleImageBagModal(false)"></div>
+    <div class="modal-glass-container">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span class="modal-title-icon">🖼️</span>
+          <div>
+            <h3 class="modal-title">Local 2D Image Vault (On Your Device)</h3>
+            <p class="modal-subtitle">Stored in browser IndexedDB • Drag into Slot E or Save .png anytime</p>
+          </div>
+        </div>
+        <button class="modal-close-btn" onclick="toggleImageBagModal(false)" title="Close Window">✕</button>
+      </div>
+
+      <div class="modal-toolbar image-bag-toolbar">
+        <input type="file" id="image-bag-file-input" accept="image/*" multiple style="display:none;"
+          onchange="onImageBagFilesSelected(event)" />
+        <button type="button" class="image-bag-tool-btn add"
+          onclick="document.getElementById('image-bag-file-input').click()" title="Import local images into vault">
+          <span>➕ Import Image</span>
+        </button>
+        <button type="button" class="image-bag-tool-btn snap" onclick="capture3DStageToImageBag()"
+          title="Capture current 3D view into vault">
+          <span>📸 Snap 3D View</span>
+        </button>
+        <button type="button" class="image-bag-tool-btn clear" onclick="clearLocalImageBag()"
+          title="Clear all saved images">
+          <span>🧹 Clear</span>
+        </button>
+      </div>
+
+      <div class="image-bag-zoom-bar">
+        <span class="zoom-label">🔍 Card Size:</span>
+        <input type="range" id="image-bag-size-slider" min="72" max="200" step="4" value="160"
+          oninput="onImageBagSizeChange(this.value)" title="Slide left to shrink thumbnails" />
+        <span class="zoom-val" id="image-bag-size-val">160px</span>
+      </div>
+
+      <div class="image-bag-grid" id="image-bag-grid" ondragover="event.preventDefault()"
+        ondrop="onImageBagDropFiles(event)">
+        <!-- Rendered dynamically by JS -->
+      </div>
+
+      <div class="modal-footer">
+        <span>💡 Drag top bar to move • Click <strong>⚡ Conjure 3D</strong> or drag onto <strong>E</strong>
+          anytime</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Web API Keys -->
+  <div id="matchanu-apikey-modal" class="matchanu-apikey-modal" style="display: none;">
+    <div class="matchanu-apikey-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 style="margin:0;font-size:15px;color:#fde047;">🔑 Browser API Key Settings</h3>
+        <button class="modal-close-btn" onclick="closeMatchanuApiKeyModal()" title="Close">✕</button>
+      </div>
+      <p style="margin:6px 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+        Enter your API keys below or drop <code>sangthong-api.txt</code> (stored only in your browser
+        <code>localStorage</code>). Leave blank to run in Offline Fallback mode automatically.
+      </p>
+      <div class="matchanu-txt-dropzone" id="apikey-txt-dropzone"
+        onclick="document.getElementById('input-apikey-txt-file').click()" ondragover="onApiTxtDragOver(event)"
+        ondragleave="onApiTxtDragLeave(event)" ondrop="onApiTxtDrop(event)">
+        <input type="file" id="input-apikey-txt-file" accept=".txt,.env,.key,text/plain" style="display:none;"
+          onchange="onApiTxtInputChange(event)" />
+        <div class="txt-drop-title">📄 Click or drag &amp; drop <code>sangthong-api.txt</code> here</div>
+        <div class="txt-drop-sub" id="apikey-txt-status">Supports AI_CHAT_API_KEY, FAL_API_KEY, NANO_BANANA_API_KEY
+        </div>
+        <button type="button" class="matchanu-txt-sample-btn"
+          onclick="event.stopPropagation(); downloadSampleApiTxtTemplate()">⬇ Download Template
+          sangthong-api.txt</button>
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-chat-api-key">🦜 AI Chat API Key (Myna Bird Gemini / Hanuman)</label>
+        <input type="password" id="input-chat-api-key" placeholder="AIza... (Gemini Chat) or pgr_... (Optional)"
+          autocomplete="off" />
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-fal-api-key">🗿 fal.ai API Key (Slot E 3D Idol Generation)</label>
+        <input type="password" id="input-fal-api-key" placeholder="key_id:key_secret (Optional)" autocomplete="off" />
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-pygrass-api-key">🎨 Nano Banana / Image API Key (2D Concept Art)</label>
+        <input type="password" id="input-pygrass-api-key" placeholder="AIza... or pgr_... (Optional)"
+          autocomplete="off" />
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-firebase-config">🔥 Firebase Config JSON (Firebase AI Logic + App Check)</label>
+        <textarea id="input-firebase-config" rows="2"
+          placeholder='{"apiKey":"...","projectId":"...","appId":"..."} (Optional)'
+          autocomplete="off"></textarea>
+      </div>
+      <div class="matchanu-apikey-actions">
+        <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear
+          Keys</button>
+        <button type="button" class="matchanu-apikey-btn close" onclick="closeMatchanuApiKeyModal()">Cancel</button>
+        <button type="button" class="matchanu-apikey-btn save" onclick="saveMatchanuApiKeysFromModal()">Save &amp;
+          Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Help & Studio Manual -->
+  <div id="matchanu-help-modal" class="matchanu-apikey-modal" style="display: none;"
+    onclick="if(event.target===this) closeMatchanuHelpModal()">
+    <div class="matchanu-help-card">
+      <div
+        style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:10px;border-bottom:1px solid rgba(255,255,255,0.12);">
+        <h3 style="margin:0;font-size:15.5px;color:#38bdf8;">📘 PyGrassReal SangThong 3D Studio Guide</h3>
+        <button class="modal-close-btn" onclick="closeMatchanuHelpModal()" title="Close Guide">✕</button>
+      </div>
+
+      <div class="matchanu-help-scroll">
+        <div class="help-section">
+          <div class="help-section-title">🔑 1. Browser API Setup (Google API &amp; fal.ai)</div>
+          <p class="help-note">No backend secrets required — click <strong>API</strong> at the top-right to enter keys
+            into your browser (<code>localStorage</code>) or drop a <code>sangthong-api.txt</code> file. If left blank,
+            all features automatically run in <strong>Offline Fallback</strong> mode:</p>
+          <ul class="help-list">
+            <li><strong>🦜 Google Gemini API Key (<code>AIza...</code>):</strong> Enter in <em>AI Chat</em> and/or
+              <em>Nano Banana (2D Image)</em> so the Myna bird chats live via <code>gemini-2.5-flash</code> and
+              generates real 2D images via <code>gemini-2.5-flash-image</code> directly from the browser.
+            </li>
+            <li><strong>🎨 PyGrassReal API Key:</strong> Connects to <code>api.pygrassreal.ai</code> for Hanuman chat
+              &amp; Nano Banana generation.</li>
+            <li><strong>🗿 fal.ai API Key (<code>FAL_API_KEY</code>):</strong> Used when dropping 2D images onto Slot
+              <strong>(E)</strong> to reconstruct 3D Idols via <code>speridlabs/idol</code> (buffered via Cloudflare
+              R2). Without a key, a <strong>Pixel-3DGS</strong> relief sculpture is synthesized locally.
+            </li>
+          </ul>
+        </div>
+
+        <div class="help-section">
+          <div class="help-section-title">🪄 2. Chat with Myna ➔ Generate 2D Art ➔ Drop into Slot E for 3D</div>
+          <ol class="help-list">
+            <li>In the bottom-left Myna chat, type <code>generate image golden conch</code> or click chip <strong>[8] 🎨
+                Generate 2D</strong>.</li>
+            <li>Drag the generated image card onto the gold <code>Summon on Sand (Press E)</code> button or directly
+              onto the 3D beach (or click <strong>⚡ Send to Slot E</strong>).</li>
+            <li>A luminous lotus summoning vortex spawns your interactive 3D Idol on the sand!</li>
+          </ol>
+        </div>
+
+        <div class="help-section">
+          <div class="help-section-title">🛠️ 3. Interactive Tools &amp; Keyboard Shortcuts</div>
+          <div class="help-grid">
+            <div class="help-tool-item"><strong>E / Summon Slot</strong><span>Toggle 3D placement reticle (click sand to
+                place / <code>Esc</code> to cancel) or drop a 2D image to conjure 3D.</span></div>
+            <div class="help-tool-item"><strong>✥ Move</strong><span>Left-click any placed 3D model ➔ choose Move to
+                drag it across the sand.</span></div>
+            <div class="help-tool-item"><strong>↻ Rotate</strong><span>Rotate selected model 360° by dragging or using
+                the slider.</span></div>
+            <div class="help-tool-item"><strong>⤢ Scale</strong><span>Resize selected model smoothly up or down.</span>
+            </div>
+            <div class="help-tool-item"><strong>🗑️ Bin / Delete</strong><span>Remove selected model (or press
+                <code>Delete</code>).</span></div>
+            <div class="help-tool-item"><strong>SHIFT+Click / Key B</strong><span>Multi-select models &amp; toggle the
+                floating <strong>🎒 3D Bag</strong>.</span></div>
+            <div class="help-tool-item"><strong>🖼️ Images Vault</strong><span>Local IndexedDB gallery storing 2D art
+                &amp; 3D snapshots. Drag to Slot E or save as <code>.png</code>.</span></div>
+            <div class="help-tool-item"><strong>T / 3DGS ⇄ Solid</strong><span>Toggle between <strong>3DGS
+                  (SPZ)</strong> point clouds and watertight <strong>Solid (3MF)</strong>.</span></div>
+            <div class="help-tool-item"><strong>🌐 View Collision / 💾 .py3s</strong><span>Toggle structural wireframe
+                overlay &amp; export <code>.py3s</code> container.</span></div>
+            <div class="help-tool-item"><strong>WASD / Shift / Space</strong><span>Walk, sprint, and jump while bags
+                stay open (drag mouse to orbit, scroll to zoom).</span></div>
+            <div class="help-tool-item"><strong>🐚 Key H / Conch Home</strong><span>Warp back to the Sacred Golden
+                Conch altar anytime with sparkling flower VFX (press <code>H</code> or click <code>🐚 CONCH HOME</code>).</span>
+            </div>
+            <div class="help-tool-item"><strong>🤸 Actions &amp; Camera</strong><span><code>Shift+Space</code>: Forward
+                Flip, <code>V</code>: Victory, <code>C</code>: Follow / 360° Orbit cam (stand idle 8s to dance).</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-section">
+          <div class="help-section-title">📦 4. Why .py3s? (.py3s vs .3mf — Print 3D Ready!)</div>
+          <p class="help-note">
+            <strong>.py3s (PyGrassReal Unified Spatial Container)</strong> prints just like a standard <code>.3mf</code> file
+            in <strong>Creality Print 7.2</strong> and 3D slicers, while packing photorealistic <strong>3DGS (SPZ)</strong>,
+            <strong>1:1 Collision Mesh</strong>, <strong>FEA Wall Check</strong>, and <strong>AI Print Rules</strong> inside one ultra-light file.
+          </p>
+          <table class="help-compare-table">
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>.py3s (All-in-One)</th>
+                <th>.3mf / .stl</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>3D Print Ready (Creality Print 7.2)</strong></td>
+                <td>✅ Yes — Watertight Mesh + Layer/Infill/Support rules</td>
+                <td>✅ Yes (Mesh only)</td>
+              </tr>
+              <tr>
+                <td><strong>Photorealistic 3DGS (SPZ) Visual</strong></td>
+                <td>✅ Yes — Full Radiance Splat + Gold/Metal detail</td>
+                <td>❌ No</td>
+              </tr>
+              <tr>
+                <td><strong>1:1 Physics Collision &amp; FEA Safety</strong></td>
+                <td>✅ Yes — Built-in Hitbox, Min Wall &amp; Stress audit</td>
+                <td>❌ No</td>
+              </tr>
+              <tr>
+                <td><strong>File Size &amp; Auto-Hydration</strong></td>
+                <td>⚡ ~56 KB Compact / ~5 MB Full (+ AI Prompt)</td>
+                <td>📦 ~10–50+ MB Mesh</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="matchanu-apikey-actions" style="margin-top:12px;">
+        <button type="button" class="matchanu-apikey-btn close"
+          onclick="closeMatchanuHelpModal(); openMatchanuApiKeyModal();">🔑 Open API Settings</button>
+        <button type="button" class="matchanu-apikey-btn save" onclick="closeMatchanuHelpModal()">Got It, Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Scroll Down Hint -->
+  <div class="scroll-hint-bar" id="scroll-hint">
+    <span>Scroll Down Story</span>
+    <span>↓</span>
+  </div>
+
+  <!-- Scroll Height Track for Native Scroll Event Driving -->
+  <div class="scroll-track-container"></div>
+
+  <!-- SkeletonUtils for SkinnedMesh Clones -->
+  <script src="js/SkeletonUtils.js"></script>
+
+  <!-- Modular Application Scripts with Cache Buster -->
+  <script src="js/scene3d.js?v=20261121_67"></script>
+  <script src="js/environment.js?v=20261128_ocean_fix"></script>
+  <script src="js/nature-props.js?v=20261121_67"></script>
+  <script src="js/folklore-props.js?v=20261121_67"></script>
+  <script src="js/props-raft.js?v=20261121_67"></script>
+  <script src="js/wildlife.js?v=20261121_67"></script>
+  <script src="js/sky-critters.js?v=20261121_69"></script>
+  <script src="js/sacred-conch.js?v=20261128_real_3dgs_v5"></script>
+  <script src="js/matchanu-presets.js?v=20261121_97"></script>
+  <script src="js/matchanu-vfx.js?v=20261128_v6"></script>
+  <script src="js/matchanu-conjurer.js?v=20261128_v6"></script>
+  <script src="js/matchanu-transform-bag-ui.js?v=20261128_v6"></script>
+  <script src="js/matchanu-slot-e-api.js?v=20261128_hybrid"></script>
+  <script src="js/character.js?v=20261128_warp_v8"></script>
+  <script src="js/concept-art-2d.js?v=20261121_97"></script>
+  <script type="module" src="js/firebase-hybrid-ai.js?v=20261128_hybrid"></script>
+  <script src="js/ai-companion.js?v=20261128_bubble_v2"></script>
+  <script src="js/myna-chat-engine.js?v=20261128_hybrid"></script>
+  <script src="js/image-bag-db.js?v=20261121_97"></script>
+  <script src="js/timeline.js?v=20261121_99"></script>
+  <script src="js/app.js?v=20261121_96"></script>
+</body>
+
+</html>
