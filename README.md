@@ -115,7 +115,6 @@
 ```
 pygrassreal-sangthong/
 ├── README.md                      # แผนภาพรวมและสรุปโครงการ
-├── ARCHITECTURE.md                # ข้อมูลสถาปัตยกรรมทางเทคนิคเชิงลึก
 ├── firebase.json                  # การตั้งค่า Firebase Hosting
 ├── index.html                     # หน้า Web App สำหรับเดโมกรรมการ
 ├── serve.py                       # Python Local Preview Server

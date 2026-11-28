@@ -8,6 +8,7 @@
       "**/*-api.txt",
       "**/*-keys.txt",
       "**/*.secrets.txt",
+      "ARCHITECTURE.md",
       "DEMO_VIDEO_1MIN_PLAN.md",
       "DEVPOST_SUBMISSION_PLAN.md",
       "IMAGE_PROMPTS_3_STORIES.md"
