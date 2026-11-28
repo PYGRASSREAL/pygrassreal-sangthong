@@ -145,24 +145,36 @@ async function generateHybridReply(promptText, systemPrompt) {
   await ensureLocalFirebaseConfigLoaded();
   // 1. Primary path: Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE + App Check)
   if (!hybridModel) initFirebaseHybridAI(false);
-  if (hybridModel) {
-    try {
-      const combined = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
-      const result = await hybridModel.generateContent(combined);
-      const response = result && result.response;
-      const text = response && typeof response.text === 'function' ? response.text().trim() : '';
-      if (text) {
-        const src = String((response && (response.inferenceSource || result.inferenceSource)) || '').toLowerCase();
-        const isOnDevice = src.includes('device') || src.includes('local');
-        const label = isOnDevice
-          ? '⚡ On-Device (Gemini Nano via Firebase AI Logic)'
-          : '☁️ Cloud (Gemini 3.8 Flash via Firebase AI Logic)';
-        updateStatusPill(isOnDevice ? 'on-device' : 'cloud', label);
-        return { text, source: isOnDevice ? 'on-device' : 'cloud', label };
+  if (firebaseAI) {
+    const combined = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
+    const cloudCandidates = ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-2.0-flash'];
+    for (let i = 0; i < cloudCandidates.length; i++) {
+      const modelId = cloudCandidates[i];
+      try {
+        const model = i === 0 && hybridModel
+          ? hybridModel
+          : getGenerativeModel(firebaseAI, {
+              mode: InferenceMode.PREFER_ON_DEVICE,
+              inCloudParams: { model: modelId }
+            });
+        const result = await model.generateContent(combined);
+        const response = result && result.response;
+        const text = response && typeof response.text === 'function' ? response.text().trim() : '';
+        if (text) {
+          lastHybridError = '';
+          const src = String((response && (response.inferenceSource || result.inferenceSource)) || '').toLowerCase();
+          const isOnDevice = src.includes('device') || src.includes('local');
+          const label = isOnDevice
+            ? '⚡ On-Device (Gemini Nano via Firebase AI Logic)'
+            : `☁️ Cloud (${modelId} via Firebase AI Logic)`;
+          updateStatusPill(isOnDevice ? 'on-device' : 'cloud', label);
+          return { text, source: isOnDevice ? 'on-device' : 'cloud', label };
+        }
+      } catch (err) {
+        lastHybridError = (err && err.message) ? err.message : String(err || 'Unknown Firebase AI error');
+        console.warn(`[Firebase AI Logic] Attempt ${i + 1} (${modelId}) failed:`, err);
+        if (i === 0) await new Promise((r) => setTimeout(r, 450));
       }
-    } catch (err) {
-      lastHybridError = (err && err.message) ? err.message : String(err || 'Unknown Firebase AI error');
-      console.warn('[Firebase AI Logic] Hybrid fallback triggered:', err);
     }
   }
 
