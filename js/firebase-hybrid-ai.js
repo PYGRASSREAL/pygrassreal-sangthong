@@ -147,7 +147,11 @@ async function generateHybridReply(promptText, systemPrompt) {
   if (!hybridModel) initFirebaseHybridAI(false);
   if (firebaseAI) {
     const combined = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
-    const cloudCandidates = ['gemini-3.8-flash', 'gemini-3.8-flash', 'gemini-3.8-flash-lite', 'gemini-2.0-flash'];
+    const cloudCandidates = ['gemini-3.8-flash', 'gemini-2.5-flash-lite'];
+    const withTimeout = (promise, ms) => Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout after ${ms / 1000}s`)), ms))
+    ]);
     for (let i = 0; i < cloudCandidates.length; i++) {
       const modelId = cloudCandidates[i];
       try {
@@ -157,7 +161,7 @@ async function generateHybridReply(promptText, systemPrompt) {
               mode: InferenceMode.PREFER_ON_DEVICE,
               inCloudParams: { model: modelId }
             });
-        const result = await model.generateContent(combined);
+        const result = await withTimeout(model.generateContent(combined), 8000);
         const response = result && result.response;
         const text = response && typeof response.text === 'function' ? response.text().trim() : '';
         if (text) {
@@ -173,7 +177,6 @@ async function generateHybridReply(promptText, systemPrompt) {
       } catch (err) {
         lastHybridError = (err && err.message) ? err.message : String(err || 'Unknown Firebase AI error');
         console.warn(`[Firebase AI Logic] Attempt ${i + 1} (${modelId}) failed:`, err);
-        if (i === 0) await new Promise((r) => setTimeout(r, 450));
       }
     }
   }
