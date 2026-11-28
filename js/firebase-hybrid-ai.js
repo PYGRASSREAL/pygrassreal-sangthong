@@ -15,13 +15,14 @@ let appCheckInstance = null;
 let firebaseAI = null;
 let hybridModel = null;
 let lastKnownSource = 'detecting';
+let lastHybridError = '';
 let localConfigAttempted = false;
 
 async function ensureLocalFirebaseConfigLoaded() {
   if (localConfigAttempted || window.SANGTHONG_FIREBASE_CONFIG) return;
   localConfigAttempted = true;
   try {
-    await import('./firebase-config.js');
+    await import('./firebase-config.js?v=20261128_appcheck');
   } catch (_) {
     // Optional file: absent on fresh GitHub clones, present on Firebase Hosting
   }
@@ -160,6 +161,7 @@ async function generateHybridReply(promptText, systemPrompt) {
         return { text, source: isOnDevice ? 'on-device' : 'cloud', label };
       }
     } catch (err) {
+      lastHybridError = (err && err.message) ? err.message : String(err || 'Unknown Firebase AI error');
       console.warn('[Firebase AI Logic] Hybrid fallback triggered:', err);
     }
   }
@@ -205,7 +207,8 @@ window.SangThongHybridAI = {
   refreshStatus: refreshHybridStatusPill,
   updateStatusPill,
   generateReply: generateHybridReply,
-  getLastSource: () => lastKnownSource
+  getLastSource: () => lastKnownSource,
+  getLastError: () => lastHybridError
 };
 
 if (document.readyState === 'loading') {

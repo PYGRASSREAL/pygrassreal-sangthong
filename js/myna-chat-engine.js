@@ -226,7 +226,7 @@ function talkMynaBird(query) {
       }, 200);
       return;
     }
-    botReply = `Squawk! Understood, Master! Use WASD to explore the island, try quick chips [1]–[8] above, or click <strong>API</strong> in the top-right panel to enable live AI chat! 🪶✨`;
+    botReply = `Squawk! Understood, Master! Use WASD to explore the island or try quick chips [1]–[8] above! 🪶✨`;
     shortSpeech = 'Squawk! Ready when you are, Master! 🪶';
   }
 
@@ -295,7 +295,7 @@ async function fetchWithTimeout(url, options, timeoutMs = 18000) {
 
 async function triggerMynaLiveChat(userText, chatKey) {
   showMynaFloatingBubble('Squawk! Thinking of a reply... 🪶');
-  const sysPrompt = 'You are the "Golden Myna", a wise, friendly AI bird companion of Prince Sang on Crystal Island in PyGrassReal SangThong. Respond clearly in concise English (max 3-4 sentences), speaking with warm playful character.';
+  const sysPrompt = 'You are the "Golden Myna", a wise, friendly AI bird companion of Prince Sang on Crystal Island in PyGrassReal SangThong. Always reply in the same language as the user (Thai if the user writes in Thai, English if in English), in 2-4 concise, warm, playful sentences.';
 
   // 1. Try Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE) or Chrome Gemini Nano first
   if (window.SangThongHybridAI && typeof window.SangThongHybridAI.generateReply === 'function') {
@@ -315,9 +315,13 @@ async function triggerMynaLiveChat(userText, chatKey) {
   }
 
   if (!chatKey) {
-    const fallbackReply = `Squawk! You asked "<em>${escapeHtmlForMyna(userText)}</em>" — add a <strong>Firebase Config</strong> or <strong>Gemini API Key</strong> in <strong>🔑 API</strong> (or enable Chrome On-Device Gemini Nano) for open-ended AI chat, or tap chips [1]–[8]! 🪶✨`;
+    const errHint = (window.SangThongHybridAI && typeof window.SangThongHybridAI.getLastError === 'function')
+      ? window.SangThongHybridAI.getLastError()
+      : '';
+    const detail = errHint ? ` <span style="opacity:0.75;font-size:10.5px;">(${escapeHtmlForMyna(errHint)})</span>` : '';
+    const fallbackReply = `Squawk! You asked "<em>${escapeHtmlForMyna(userText)}</em>" — Hybrid AI could not reach Cloud Gemini right now${detail}. Try quick chips [1]–[8] or type <code>generate image ...</code>! 🪶✨`;
     appendMynaMessage(fallbackReply, 'bot');
-    showMynaFloatingBubble('Tap [1]–[8] or add Firebase / API key for live AI! 🪶');
+    showMynaFloatingBubble('Tap [1]–[8] or type "generate image ..." 🪶');
     return;
   }
 
