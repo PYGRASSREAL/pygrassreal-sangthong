@@ -15,6 +15,17 @@ let appCheckInstance = null;
 let firebaseAI = null;
 let hybridModel = null;
 let lastKnownSource = 'detecting';
+let localConfigAttempted = false;
+
+async function ensureLocalFirebaseConfigLoaded() {
+  if (localConfigAttempted || window.SANGTHONG_FIREBASE_CONFIG) return;
+  localConfigAttempted = true;
+  try {
+    await import('./firebase-config.js');
+  } catch (_) {
+    // Optional file: absent on fresh GitHub clones, present on Firebase Hosting
+  }
+}
 
 function readStoredFirebaseConfig() {
   if (window.SANGTHONG_FIREBASE_CONFIG && window.SANGTHONG_FIREBASE_CONFIG.apiKey) {
@@ -130,6 +141,7 @@ async function runChromeNanoPrompt(promptText, systemPrompt) {
 }
 
 async function generateHybridReply(promptText, systemPrompt) {
+  await ensureLocalFirebaseConfigLoaded();
   // 1. Primary path: Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE + App Check)
   if (!hybridModel) initFirebaseHybridAI(false);
   if (hybridModel) {
@@ -171,6 +183,7 @@ async function generateHybridReply(promptText, systemPrompt) {
 }
 
 async function refreshHybridStatusPill() {
+  await ensureLocalFirebaseConfigLoaded();
   const hasFirebase = initFirebaseHybridAI(false);
   const nanoStatus = await checkChromeOnDeviceNano();
   if (nanoStatus === 'available' || nanoStatus === 'readily') {

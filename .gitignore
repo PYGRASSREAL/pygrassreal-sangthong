@@ -21,6 +21,7 @@ sangthong-api.txt
 .firebase/
 firebase-debug.log*
 node_modules/
+js/firebase-config.js
 
 # Python / OS / Editor
 __pycache__/
