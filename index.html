@@ -452,8 +452,11 @@
         <button class="modal-close-btn" onclick="closeMatchanuApiKeyModal()" title="Close">✕</button>
       </div>
       <p style="margin:6px 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.45;">
-        Enter your API keys below or drop <code>sangthong-api.txt</code> (stored only in your browser
-        <code>localStorage</code>). Leave blank to run in Offline Fallback mode automatically.
+        <span style="display:inline-block;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:600;margin-bottom:6px;">
+          ✅ Hybrid AI Chat Ready (On-Device Gemini Nano + Firebase AI Logic)
+        </span><br />
+        Optional keys below enhance 2D Image &amp; Cloud 3D Idol generation (stored only in your browser
+        <code>localStorage</code>). Leave blank to run 100% locally.
       </p>
       <div class="matchanu-txt-dropzone" id="apikey-txt-dropzone"
         onclick="document.getElementById('input-apikey-txt-file').click()" ondragover="onApiTxtDragOver(event)"
@@ -461,16 +464,11 @@
         <input type="file" id="input-apikey-txt-file" accept=".txt,.env,.key,text/plain" style="display:none;"
           onchange="onApiTxtInputChange(event)" />
         <div class="txt-drop-title">📄 Click or drag &amp; drop <code>sangthong-api.txt</code> here</div>
-        <div class="txt-drop-sub" id="apikey-txt-status">Supports AI_CHAT_API_KEY, FAL_API_KEY, NANO_BANANA_API_KEY
+        <div class="txt-drop-sub" id="apikey-txt-status">Supports FAL_API_KEY, NANO_BANANA_API_KEY
         </div>
         <button type="button" class="matchanu-txt-sample-btn"
           onclick="event.stopPropagation(); downloadSampleApiTxtTemplate()">⬇ Download Template
           sangthong-api.txt</button>
-      </div>
-      <div class="matchanu-apikey-field">
-        <label for="input-chat-api-key">🦜 AI Chat API Key (Myna Bird Gemini / Hanuman)</label>
-        <input type="password" id="input-chat-api-key" placeholder="AIza... (Gemini Chat) or pgr_... (Optional)"
-          autocomplete="off" />
       </div>
       <div class="matchanu-apikey-field">
         <label for="input-fal-api-key">🗿 fal.ai API Key (Slot E 3D Idol Generation)</label>
@@ -480,12 +478,6 @@
         <label for="input-pygrass-api-key">🎨 Nano Banana / Image API Key (2D Concept Art)</label>
         <input type="password" id="input-pygrass-api-key" placeholder="AIza... or pgr_... (Optional)"
           autocomplete="off" />
-      </div>
-      <div class="matchanu-apikey-field">
-        <label for="input-firebase-config">🔥 Firebase Config JSON (Firebase AI Logic + App Check)</label>
-        <textarea id="input-firebase-config" rows="2"
-          placeholder='{"apiKey":"...","projectId":"...","appId":"..."} (Optional)'
-          autocomplete="off"></textarea>
       </div>
       <div class="matchanu-apikey-actions">
         <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear
@@ -509,14 +501,15 @@
 
       <div class="matchanu-help-scroll">
         <div class="help-section">
-          <div class="help-section-title">🔑 1. Browser API Setup (Google API &amp; fal.ai)</div>
-          <p class="help-note">No backend secrets required — click <strong>API</strong> at the top-right to enter keys
-            into your browser (<code>localStorage</code>) or drop a <code>sangthong-api.txt</code> file. If left blank,
-            all features automatically run in <strong>Offline Fallback</strong> mode:</p>
+          <div class="help-section-title">🔑 1. Hybrid AI &amp; Optional Studio Keys</div>
+          <p class="help-note"><strong>Myna Bird AI Chat works out-of-the-box</strong> via Chrome On-Device Gemini Nano
+            + Firebase AI Logic (protected by App Check). Optionally click <strong>API</strong> at the top-right to add
+            2D/3D enhancement keys (stored locally in <code>localStorage</code>):</p>
           <ul class="help-list">
-            <li><strong>🦜 Google Gemini API Key (<code>AIza...</code>):</strong> Enter in <em>AI Chat</em> and/or
-              <em>Nano Banana (2D Image)</em> so the Myna bird chats live via <code>gemini-2.5-flash</code> and
-              generates real 2D images via <code>gemini-2.5-flash-image</code> directly from the browser.
+            <li><strong>⚡ Hybrid AI Chat (Built-in):</strong> Automatically uses Chrome Gemini Nano offline or falls
+              back to Cloud Gemini 2.5 via Firebase AI Logic—no key setup needed.</li>
+            <li><strong>🎨 Nano Banana / Gemini Image Key (Optional):</strong> Generates high-detail 2D concept art via
+              <code>gemini-2.5-flash-image</code> directly in the browser (otherwise uses local Canvas 2D synthesis).
             </li>
             <li><strong>🎨 PyGrassReal API Key:</strong> Connects to <code>api.pygrassreal.ai</code> for Hanuman chat
               &amp; Nano Banana generation.</li>
