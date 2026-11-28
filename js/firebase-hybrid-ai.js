@@ -147,7 +147,7 @@ async function generateHybridReply(promptText, systemPrompt) {
   if (!hybridModel) initFirebaseHybridAI(false);
   if (firebaseAI) {
     const combined = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
-    const cloudCandidates = ['gemini-3.8-flash', 'gemini-2.5-flash-lite'];
+    const cloudCandidates = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.5-flash-lite'];
     const withTimeout = (promise, ms) => Promise.race([
       promise,
       new Promise((_, reject) => setTimeout(() => reject(new Error(`Timeout after ${ms / 1000}s`)), ms))
@@ -161,7 +161,7 @@ async function generateHybridReply(promptText, systemPrompt) {
               mode: InferenceMode.PREFER_ON_DEVICE,
               inCloudParams: { model: modelId }
             });
-        const result = await withTimeout(model.generateContent(combined), 8000);
+        const result = await withTimeout(model.generateContent(combined), 12000);
         const response = result && result.response;
         const text = response && typeof response.text === 'function' ? response.text().trim() : '';
         if (text) {
