@@ -37,12 +37,12 @@
                                     │ Upload Seed (< 10 MB)
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│                        CLOUD (Firebase & Cloud Run)                    │
-│  4. Firebase Functions / Serverless API รับ Dehydrated Seed            │
-│  5. Sida 1.5 / Matchanu 2.0 สังเคราะห์ Dense 3DGS & Watertight Mesh   │
-│  6. แพ็กเกจไบนารี .py3s v2.0 ส่งกลับ Client ผ่าน CDN                   │
+│           CLOUD (Firebase AI Logic + App Check + Slot E 3D)            │
+│  4. Firebase AI Logic (PREFER_ON_DEVICE + App Check) ส่ง Cloud Gemini  │
+│  5. Cloudflare Worker + R2 + fal.ai Idol ปั้น 3D จากภาพ 2D (Slot E)    │
+│     (หากไม่มี Key ระบบสลับเป็น Pixel-3DGS 3D Relief ในเครื่องทันที)    │
 └───────────────────────────────────┬────────────────────────────────────┘
-                                    │ Fast Stream Payload
+                                    │ Fast Stream / GLB / .py3s Payload
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
 │                        CLIENT / INSTANT HYDRATION                      │
@@ -57,7 +57,7 @@
 
 1. **Real Hybrid Architecture (`Firebase AI Logic SDK` + `App Check`):** ใช้ **Firebase AI Logic** (`InferenceMode.PREFER_ON_DEVICE` + `GoogleAIBackend`) ร่วมกับ **Firebase App Check** สลับการทำงานอัตโนมัติระหว่าง:
    - **Local Edge (On-Device Gemini Nano):** ประมวลผลคำสั่งและสนทนาบนเครื่อง Chrome โดยตรงพร้อมแสดง Badge สถานะ `⚡ On-Device` บนหน้าจอ
-   - **Cloud Fallback (Firebase AI Logic + Cloud Run):** สลับขึ้น Cloud Gemini 2.5 Flash และ 3DGS Reconstruction อัตโนมัติเมื่อเครื่องไม่รองรับโมเดลหรือเมื่อสร้างงาน 3D ความละเอียดสูง พร้อมแสดง Badge `☁️ Cloud` ชัดเจน
+   - **Cloud Fallback (Firebase AI Logic + Slot E):** สลับขึ้น Cloud Gemini 2.5 Flash ผ่าน Firebase AI Logic SDK พร้อม App Check และเชื่อมต่อ Cloudflare Workers / R2 + `fal.ai` Idol สำหรับปั้นโมเดล 3D จากภาพ 2D พร้อมแสดง Badge `☁️ Cloud` ชัดเจน
 2. **แก้ปัญหาแบนด์วิดท์โลก 3D:** จากเดิมโมเดล 3D คุณภาพสูงต้องโหลด 30–80 MB ย่อเหลือ **Dehydrated Seed ไม่เกิน 10 MB**
 3. **อัตลักษณ์ทางวัฒนธรรมระดับสากล (Cultural Heritage + High-Tech):** การผสมผสานเสน่ห์ของวรรณคดีไทยเข้ากับเทคโนโลยีล้ำสมัยที่สุดของ Google
 

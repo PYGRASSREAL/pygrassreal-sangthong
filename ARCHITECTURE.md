@@ -22,15 +22,15 @@ PyGrassReal SangThong is designed to bridge **On-Device Local AI** and **Cloud I
                  ┌────────────────────────────────────────────────────────┐
                  │            .py3s DEHYDRATED SEED GENERATOR             │
                  │   • Encodes Header (128B) + Brotli/Zstd Spec           │
-                 │   • Package Size: < 10 KB (Ultra-Low Bandwidth)        │
+                 │   • Package Size: < 10 MB (Compact Binary Container)   │
                  └───────────────────────────┬────────────────────────────┘
-                                             │ HTTPS Upload (~8 KB)
+                                             │ Hybrid Routing (PREFER_ON_DEVICE)
                                              ▼
                  ┌────────────────────────────────────────────────────────┐
-                 │             CLOUD: FIREBASE & GOOGLE CLOUD RUN         │
-                 │   • Firebase Cloud Functions handles authentication    │
-                 │   • Cloud Run (FastAPI/PyTorch) performs 3DGS synthesis│
-                 │   • Assembles full .py3s binary package                │
+                 │      CLOUD: FIREBASE AI LOGIC, APP CHECK & SLOT E      │
+                 │   • Firebase AI Logic SDK routes Cloud Gemini fallback │
+                 │   • Firebase App Check verifies client requests        │
+                 │   • Cloudflare Worker + R2 + fal.ai Idol sculpts 3D    │
                  └───────────────────────────┬────────────────────────────┘
                                              │ Stream Return
                                              ▼
@@ -84,17 +84,15 @@ The file format stores both the minimal representation (Seed) and hydrated paylo
 | `0x08 - 0x0F` | Bit Flags | 8 Bytes | `FLAG_STATE_DEHYDRATED_SEED` (0x01) |
 | `0x10 - 0x2F` | Section Offsets | 32 Bytes | Pointers to 3DGS, Mesh, Physics, Seed DNA |
 | `0x30 - 0x7F` | Reserved / Hash | 80 Bytes | Integrity SHA-256 + Content ID |
-| `0x80 ...` | Compressed DNA | < 10 KB | Serialized Parametric JSON (Brotli) |
+| `0x80 ...` | Compressed DNA | < 10 MB | Serialized Parametric JSON / Payload (Brotli) |
 
 ---
 
-## 4. Cloud Component: Firebase & Cloud Run Orchestration
+## 4. Cloud Component: Firebase AI Logic, App Check & Slot E Pipeline
 
-* **Firebase Hosting:** Hosts the client Single Page App (SPA) with Three.js / WebGL.
-* **Firebase Cloud Functions:** Serves as lightweight API gateway.
-* **Google Cloud Run (Serverless GPU/CPU Container):**
-  * Spins up on-demand to process heavy 3D Gaussian Splatting dense reconstruction and watertight mesh meshing.
-  * Idle cost: $0.00 when not in use.
+* **Firebase Hosting:** Hosts the Single Page Web App (`index.html` + Three.js + modular `js/`) with immutable asset caching.
+* **Firebase AI Logic SDK + App Check (`js/firebase-hybrid-ai.js`):** Initializes `getAI(app, { backend: new GoogleAIBackend() })` with `InferenceMode.PREFER_ON_DEVICE` and App Check token verification, automatically falling back between Chrome On-Device Gemini Nano and Cloud Gemini 2.5 Flash.
+* **Slot E Image-to-3D Bridge (`js/matchanu-slot-e-api.js`):** Uploads 2D concept art via Cloudflare Workers / R2 to `fal.ai` (`speridlabs/idol`), with instant local **Pixel-3DGS Relief** synthesis when offline or without an API key.
 
 ---
 
@@ -110,7 +108,7 @@ Once the client receives the payload or triggers local synthesis:
 
 ## 6. Client Modular Application Architecture (Production Implementation)
 
-The frontend has been structured into clean, decoupled ES6 modules under `pygrassreal-sangthong/js/`:
+The frontend has been structured into clean, decoupled modules under `pygrassreal-sangthong/js/` (see `js/README.md` for full load order & `window.*` contracts):
 
 ```
 pygrassreal-sangthong/
@@ -124,10 +122,15 @@ pygrassreal-sangthong/
     ├── folklore-props.js # Ngaw Pa Bamboo Hut, Stone Cave Cavern, Animated Campfire
     ├── props-raft.js     # Traditional Thai Bamboo House-Raft, Boarding Pier & Bobbing Animation
     ├── wildlife.js       # Jindamani Forest Wildlife (Deers & Cows with Skeletal Animations & Obstacle Avoidance)
-    ├── sky-critters.js   # Sky & Flora Critters (Butterflies around Bushes - Pass-through, Flying Storks around Sea & Clouds)
+    ├── sky-critters.js   # Sky & Flora Critters (Butterflies & Flying Storks)
     ├── sacred-conch.js   # Sacred Golden Conch Pedestal & 3DGS Gold Particles Simulation
+    ├── matchanu-*.js     # Matchanu 2.0 Spatial Conjurer (presets, vfx, conjurer, transform-bag-ui, slot-e-api)
     ├── character.js      # WASD Character Physics, Ground Clamping, Platform Climbing, Follow Camera
-    ├── ai-companion.js   # Autonomous AI Parrot Companion, 3D Flight State Machine, Audio, RPG Chat HUD
+    ├── firebase-hybrid-ai.js # Firebase AI Logic (PREFER_ON_DEVICE) + App Check + Chrome Gemini Nano
+    ├── concept-art-2d.js # Local 512x512 Canvas 2D concept art fallback
+    ├── ai-companion.js   # 3D Golden Myna Companion, Flight State Machine & Floating Speech Bubbles
+    ├── myna-chat-engine.js # Hybrid AI Chat HUD, Intent Router & Nano Banana 2D image generator
+    ├── image-bag-db.js   # Local IndexedDB 2D Image Vault & 3D Snapshot Gallery Modal
     ├── timeline.js       # Continuous Scroll Engine (25 FPS WebP ANMF with 60 FPS Sub-frame Lerp)
     └── app.js            # Master orchestrator, Animation Loop & Window Resize handler
 ```
