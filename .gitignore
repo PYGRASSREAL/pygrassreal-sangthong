@@ -3,6 +3,7 @@ ARCHITECTURE.md
 DEMO_VIDEO_1MIN_PLAN.md
 DEVPOST_SUBMISSION_PLAN.md
 IMAGE_PROMPTS_3_STORIES.md
+/stage3_direct.png
 
 # Local environment & secret files (NEVER COMMIT)
 .env

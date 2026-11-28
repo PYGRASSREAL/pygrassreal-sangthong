@@ -3,6 +3,8 @@
     "public": ".",
     "ignore": [
       "firebase.json",
+      "serve.py",
+      "stage3_direct.png",
       "**/.*",
       "**/node_modules/**",
       "**/*-api.txt",
