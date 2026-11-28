@@ -129,6 +129,6 @@ pygrassreal-sangthong/
 ---
 
 ## 👥 Development Team
-* **Founder, Lead Developer & Architect:** Prachaya Buapad (Pat)
+* **Team:** PyGrassReal Ai
 * **Affiliation:** PyGrassReal Ecosystem
 * **Experience:** Successfully submitted a challenge solution (**`GALACTIC PROBLEM SOLVER`**) at the NASA International Space Apps Challenge 2026
