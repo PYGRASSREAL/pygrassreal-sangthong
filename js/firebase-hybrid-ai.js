@@ -90,7 +90,7 @@ function initFirebaseHybridAI(forceReload = false) {
     firebaseApp = existing.length > 0 ? existing[0] : initializeApp(cfg);
 
     // Enable App Check Debug Token on localhost or when no Enterprise site key is supplied
-    const siteKey = (localStorage.getItem(LS_APPCHECK_SITE_KEY) || '').trim();
+    const siteKey = (window.SANGTHONG_APPCHECK_SITE_KEY || localStorage.getItem(LS_APPCHECK_SITE_KEY) || '').trim();
     if (!siteKey || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
       self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
     }
