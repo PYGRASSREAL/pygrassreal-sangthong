@@ -37,6 +37,18 @@ function appendMynaMessage(htmlText, sender) {
   if (isNearBottom || sender === 'user') {
     container.scrollTop = container.scrollHeight;
   }
+  return msgDiv;
+}
+
+function appendMynaThinkingBubble() {
+  const html = '<span class="myna-thinking-row"><span class="myna-spinner" aria-hidden="true"></span><span>AI กำลังคิดคำตอบ... (Thinking...)</span></span>';
+  return appendMynaMessage(html, 'bot');
+}
+
+function removeMynaThinkingBubble(el) {
+  if (el && el.parentNode) {
+    el.parentNode.removeChild(el);
+  }
 }
 
 function clearMynaMessages() {
@@ -295,8 +307,10 @@ async function fetchWithTimeout(url, options, timeoutMs = 18000) {
 
 async function triggerMynaLiveChat(userText, chatKey) {
   showMynaFloatingBubble('Squawk! Thinking of a reply... 🪶');
+  const thinkingEl = appendMynaThinkingBubble();
   const sysPrompt = 'You are the "Golden Myna", a wise, friendly AI bird companion of Prince Sang on Crystal Island in PyGrassReal SangThong. Always reply in the same language as the user (Thai if the user writes in Thai, English if in English), in 2-4 concise, warm, playful sentences.';
 
+  try {
   // 1. Try Firebase AI Logic Hybrid SDK (InferenceMode.PREFER_ON_DEVICE) or Chrome Gemini Nano first
   if (window.SangThongHybridAI && typeof window.SangThongHybridAI.generateReply === 'function') {
     try {
@@ -387,6 +401,9 @@ async function triggerMynaLiveChat(userText, chatKey) {
   const safeHtml = escapeHtmlForMyna(replyText).replace(/\n/g, '<br>');
   appendMynaMessage(safeHtml, 'bot');
   showMynaFloatingBubble(replyText.length > 75 ? replyText.slice(0, 75) + '...' : replyText);
+  } finally {
+    removeMynaThinkingBubble(thinkingEl);
+  }
 }
 
 async function triggerMynaImageGeneration(prompt) {

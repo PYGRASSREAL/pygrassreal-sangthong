@@ -990,6 +990,28 @@ body {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
 
+.myna-thinking-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #cbd5e1;
+  font-style: italic;
+}
+
+.myna-spinner {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.25);
+  border-top-color: #fde047;
+  animation: mynaSpin 0.75s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes mynaSpin {
+  to { transform: rotate(360deg); }
+}
+
 /* RPG Dialogue Choices - Glassmorphic */
 .myna-chips {
   display: flex;
