@@ -2419,7 +2419,7 @@ body {
 /* Help Modal Card & Sections */
 .matchanu-help-card {
   width: 100%;
-  max-width: 660px;
+  max-width: 780px;
   max-height: 86vh;
   display: flex;
   flex-direction: column;
@@ -2512,11 +2512,16 @@ body {
   line-height: 1.4;
 }
 
+.help-compare-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin-top: 6px;
+}
+
 .help-compare-table {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 6px;
-  font-size: 10.8px;
+  font-size: 10.4px;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid rgba(254, 240, 138, 0.28);
@@ -2524,15 +2529,24 @@ body {
 
 .help-compare-table th,
 .help-compare-table td {
-  padding: 6px 8px;
+  padding: 7px 8px;
   text-align: left;
+  vertical-align: middle;
+  line-height: 1.38;
   border-bottom: 1px solid rgba(254, 240, 138, 0.14);
+  border-right: 1px solid rgba(254, 240, 138, 0.1);
+}
+
+.help-compare-table th:last-child,
+.help-compare-table td:last-child {
+  border-right: none;
 }
 
 .help-compare-table thead th {
   background: rgba(245, 158, 11, 0.22);
   color: #fde047;
   font-weight: 800;
+  white-space: nowrap;
 }
 
 .help-compare-table tbody td {
@@ -2544,9 +2558,45 @@ body {
   border-bottom: none;
 }
 
-.help-compare-table tbody td:nth-child(2) {
-  color: #fef08a;
+.help-compare-matrix thead th:not(:first-child),
+.help-compare-matrix tbody td:not(:first-child) {
+  text-align: center;
+}
+
+.help-compare-matrix thead th .th-sub {
+  font-size: 9.5px;
   font-weight: 600;
+  opacity: 0.9;
+}
+
+.help-compare-matrix tbody td:first-child {
+  color: #fde047;
+  min-width: 175px;
+}
+
+.help-compare-matrix .col-py3s {
+  background: rgba(245, 158, 11, 0.16) !important;
+  color: #fef08a !important;
+  font-weight: 700;
+}
+
+.help-summary-callout {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-left: 3px solid #f59e0b;
+  background: rgba(245, 158, 11, 0.08);
+  border-radius: 0 8px 8px 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: #cbd5e1;
+}
+
+.help-summary-callout code {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fef08a;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font-size: 10px;
 }
 
 /* Local 2D Image Bag Thumbnail Size Slider */

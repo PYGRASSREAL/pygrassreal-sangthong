@@ -326,7 +326,7 @@ function renderTimelineFrame() {
         '3',
         'STAGE 3: PREVIEW 3D STUDIO',
         'Interactive 3D Spatial Studio',
-        'Chat with the Myna AI, generate 2D concept art via Nano Banana, drag images into Slot (E) for fal.ai 3D Idols, toggle 3DGS ⇄ Solid 3MF, and sculpt freely in 360°.',
+        'Chat with the Myna AI, generate 2D concept art, drag images into Slot (E) for .py3s 3D Idols, toggle .py3s Visual ⇄ Solid Print views, and sculpt freely in 360°.',
         null
       );
       switchTo3D();
@@ -370,7 +370,7 @@ window.jumpToStage = function(stageNum) {
       '3',
       'STAGE 3: PREVIEW 3D STUDIO',
       'Interactive 3D Spatial Studio',
-      'Chat with the Myna AI, generate 2D concept art via Nano Banana, drag images into Slot (E) for fal.ai 3D Idols, toggle 3DGS ⇄ Solid 3MF, and sculpt freely in 360°.',
+      'Chat with the Myna AI, generate 2D concept art, drag images into Slot (E) for .py3s 3D Idols, toggle .py3s Visual ⇄ Solid Print views, and sculpt freely in 360°.',
       null
     );
     targetProgress = 1.0;

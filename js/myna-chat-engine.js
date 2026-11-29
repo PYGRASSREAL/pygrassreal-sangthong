@@ -187,7 +187,7 @@ function talkMynaBird(query) {
       summonMatchanuAtPlayer(targetType);
     }
     triggerMynaAcrobatics(1.4);
-    botReply = 'Squawk! At your service, Master! I channeled the <strong>Matchanu 2.0 Engine</strong> to hydrate a 3DGS SPZ model from its Dehydrated Seed right onto the sand ahead of you! Toggle between 3DGS ⇄ Solid 3MF anytime! 🪄✨';
+    botReply = 'Squawk! At your service, Master! I channeled the <strong>Matchanu 2.0 Engine</strong> to hydrate a <code>.py3s</code> model from its Dehydrated Seed right onto the sand ahead of you! Toggle between <code>.py3s (3DGS)</code> ⇄ <code>.py3s (Solid)</code> anytime! 🪄✨';
     shortSpeech = '3D model summoned onto the sand! 🪄✨';
   } else if (lower.includes('cave') || lower.includes('cavern') || lower.includes('ถ้ำ') || lower.includes('ถ้าทอง') || lower.includes('หินผา') || lower.includes('เรืองแสง') || lower.includes('ถ้ำทอง')) {
     botReply = 'The giant glowing crystal cave lies to the <strong>Northwest</strong> (X: -32, Z: -18). Turn left and walk straight toward the cliffside to see its grand entrance and blazing campfire! 🪨🔥';
@@ -406,88 +406,217 @@ async function triggerMynaLiveChat(userText, chatKey) {
   }
 }
 
+function resolveUnifiedStudioImageKey() {
+  if (typeof window.getSangThongUnifiedFalKey === 'function') {
+    return window.getSangThongUnifiedFalKey();
+  }
+  return (
+    window.SANGTHONG_FAL_API_KEY ||
+    window.SANGTHONG_API_KEY ||
+    localStorage.getItem('fal_api_key') ||
+    localStorage.getItem('pygrass_personal_api_key') ||
+    localStorage.getItem('gemini_api_key') ||
+    ''
+  ).trim();
+}
+
+function extractImageUrlFromFalResult(data) {
+  if (!data || typeof data !== 'object') return '';
+  const imgs = Array.isArray(data.images) ? data.images : (Array.isArray(data.data) ? data.data : []);
+  if (imgs.length > 0) {
+    const first = imgs[0];
+    if (typeof first === 'string' && first) return first;
+    if (first && typeof first.url === 'string' && first.url) return first.url;
+    if (first && typeof first.b64_json === 'string' && first.b64_json) {
+      return `data:image/png;base64,${first.b64_json}`;
+    }
+  }
+  if (typeof data.image === 'string' && data.image) return data.image;
+  if (data.image && typeof data.image.url === 'string' && data.image.url) return data.image.url;
+  return '';
+}
+
+async function generate2DConceptViaFal(falKey, promptText) {
+  const styledPrompt = `${promptText}, clean isolated object centered on dark studio background, photorealistic 3D sculpture concept art, dramatic rim lighting`;
+  const endpoints = ['fal-ai/flux-2-pro', 'fal-ai/nano-banana-2'];
+  let failReason = '';
+
+  for (const modelId of endpoints) {
+    const reqBody = modelId.includes('flux')
+      ? {
+          prompt: styledPrompt,
+          image_size: 'square_hd',
+          output_format: 'png',
+          enable_safety_checker: true,
+          safety_tolerance: '2'
+        }
+      : {
+          prompt: styledPrompt,
+          aspect_ratio: '1:1',
+          num_images: 1
+        };
+
+    const resp = await fetchWithTimeout(`https://fal.run/${modelId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Key ${falKey}`
+      },
+      body: JSON.stringify(reqBody)
+    }, 30000);
+
+    if (!resp.ok) {
+      const errTxt = await resp.text().catch(() => '');
+      failReason = describeApiFailure(resp.status, errTxt);
+      if (resp.status === 401 || resp.status === 402 || resp.status === 403 || resp.status === 429) {
+        return { url: '', failReason };
+      }
+      continue;
+    }
+
+    let data = await resp.json();
+    let imgUrl = extractImageUrlFromFalResult(data);
+    const requestId = data && (data.request_id || data.id);
+    if (!imgUrl && requestId && (data.status === 'IN_QUEUE' || data.status === 'queued' || data.status === 'IN_PROGRESS')) {
+      for (let attempt = 0; attempt < 15; attempt++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const stRes = await fetchWithTimeout(`https://queue.fal.run/${modelId}/requests/${requestId}/status`, {
+          headers: { 'Authorization': `Key ${falKey}` }
+        }, 8000);
+        if (!stRes.ok) break;
+        const stData = await stRes.json();
+        if (stData && stData.status === 'COMPLETED') {
+          const outRes = await fetchWithTimeout(`https://queue.fal.run/${modelId}/requests/${requestId}`, {
+            headers: { 'Authorization': `Key ${falKey}` }
+          }, 12000);
+          if (outRes.ok) {
+            data = await outRes.json();
+            imgUrl = extractImageUrlFromFalResult(data);
+          }
+          break;
+        }
+        if (stData && stData.status === 'FAILED') {
+          failReason = 'Studio 2D queue failed';
+          break;
+        }
+      }
+    }
+
+    if (imgUrl) {
+      return { url: imgUrl, failReason: '' };
+    }
+    failReason = failReason || 'No image returned';
+  }
+  return { url: '', failReason };
+}
+
 async function triggerMynaImageGeneration(prompt) {
-  const statusMsg = `🎨 Generating 2D concept art: "<strong>${escapeHtmlForMyna(prompt)}</strong>" via Nano Banana...`;
+  const statusMsg = `🎨 Generating 2D concept art: "<strong>${escapeHtmlForMyna(prompt)}</strong>"...`;
   appendMynaMessage(statusMsg, 'bot');
   showMynaFloatingBubble('Painting your 2D concept art! 🎨');
 
   let imageUrl = '';
-  let sourceLabel = 'Nano Banana Studio';
+  let sourceLabel = '2D Concept Studio';
   let failReason = '';
-  const apiKey = (localStorage.getItem('pygrass_personal_api_key') || localStorage.getItem('gemini_api_key') || '').trim();
+  const apiKey = resolveUnifiedStudioImageKey();
 
-  if (apiKey) {
-    try {
-      if (apiKey.startsWith('AIza')) {
-        const imgModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
-        for (const modelName of imgModels) {
-          const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          const resp = await fetchWithTimeout(gUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{
-                parts: [{ text: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1' }]
-              }],
-              generationConfig: { responseModalities: ['IMAGE'] }
-            })
-          }, 25000);
-          if (resp.ok) {
-            const gData = await resp.json();
-            const parts = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || [];
-            const imgPart = parts.find((p) => p && p.inlineData && p.inlineData.data);
-            if (imgPart) {
-              const mime = imgPart.inlineData.mimeType || 'image/png';
-              imageUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
-              sourceLabel = 'Gemini Nano Banana (Live)';
-              break;
-            }
-            failReason = 'No image returned by model';
-          } else {
-            const errTxt = await resp.text().catch(() => '');
-            failReason = describeApiFailure(resp.status, errTxt);
-            if (resp.status === 401 || resp.status === 403 || resp.status === 429) break;
-          }
-        }
-      } else {
-        const resp = await fetchWithTimeout('https://api.pygrassreal.ai/v1/images/generations', {
+  try {
+    if (apiKey && apiKey.startsWith('AIza')) {
+      const imgModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+      for (const modelName of imgModels) {
+        const gUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const resp = await fetchWithTimeout(gUrl, {
           method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + apiKey
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture',
-            model: 'gemini-2.5-flash-image',
-            aspect_ratio: '1:1'
+            contents: [{
+              parts: [{ text: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1' }]
+            }],
+            generationConfig: { responseModalities: ['IMAGE'] }
           })
         }, 25000);
         if (resp.ok) {
-          const data = await resp.json();
-          const urlCandidate = (data && data.data && data.data[0] && (data.data[0].url || (data.data[0].b64_json ? 'data:image/png;base64,' + data.data[0].b64_json : ''))) || '';
-          if (urlCandidate) {
-            imageUrl = urlCandidate;
-            sourceLabel = 'Nano Banana API (Live)';
-          } else {
-            failReason = 'API returned no image URL';
+          const gData = await resp.json();
+          const parts = (gData && gData.candidates && gData.candidates[0] && gData.candidates[0].content && gData.candidates[0].content.parts) || [];
+          const imgPart = parts.find((p) => p && p.inlineData && p.inlineData.data);
+          if (imgPart) {
+            const mime = imgPart.inlineData.mimeType || 'image/png';
+            imageUrl = `data:${mime};base64,${imgPart.inlineData.data}`;
+            sourceLabel = '2D Concept Studio (Live)';
+            break;
           }
+          failReason = 'No image returned by model';
         } else {
           const errTxt = await resp.text().catch(() => '');
           failReason = describeApiFailure(resp.status, errTxt);
+          if (resp.status === 401 || resp.status === 403 || resp.status === 429) break;
         }
       }
-    } catch (err) {
-      failReason = (err && err.name === 'AbortError') ? 'Request timeout' : 'Network or CORS error';
-      console.warn('[Myna] Live Nano Banana API fallback to Concept Canvas:', err);
+    } else if (apiKey && apiKey.startsWith('pgr_')) {
+      const resp = await fetchWithTimeout('https://api.pygrassreal.ai/v1/images/generations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + apiKey
+        },
+        body: JSON.stringify({
+          prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture',
+          model: 'gemini-2.5-flash-image',
+          aspect_ratio: '1:1'
+        })
+      }, 25000);
+      if (resp.ok) {
+        const data = await resp.json();
+        const urlCandidate = extractImageUrlFromFalResult(data);
+        if (urlCandidate) {
+          imageUrl = urlCandidate;
+          sourceLabel = '2D Concept Studio (Live)';
+        } else {
+          failReason = 'No image URL returned';
+        }
+      } else {
+        const errTxt = await resp.text().catch(() => '');
+        failReason = describeApiFailure(resp.status, errTxt);
+      }
+    } else if (apiKey) {
+      // Single unified FAL_API_KEY -> fal-ai/nano-banana-2 (with fal-ai/nano-banana fallback)
+      const res = await generate2DConceptViaFal(apiKey, prompt);
+      if (res.url) {
+        imageUrl = res.url;
+        sourceLabel = '2D Concept Studio (Live)';
+      } else {
+        failReason = res.failReason;
+      }
+    } else {
+      // Silent worker fallback when FAL_API_KEY is stored only on the server worker
+      const resp = await fetchWithTimeout('https://matchanu-api-1-5.patjung-unity.workers.dev/v1/images/generations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1',
+          aspect_ratio: '1:1'
+        })
+      }, 25000);
+      if (resp.ok) {
+        const data = await resp.json();
+        const urlCandidate = extractImageUrlFromFalResult(data);
+        if (urlCandidate) {
+          imageUrl = urlCandidate;
+          sourceLabel = '2D Concept Studio (Cloud)';
+        }
+      }
     }
+  } catch (err) {
+    failReason = (err && err.name === 'AbortError') ? 'Request timeout' : 'Network unavailable';
+    console.warn('[Myna] Live 2D fallback to Concept Canvas:', err);
   }
 
   if (!imageUrl) {
     if (apiKey && failReason) {
-      appendMynaMessage(`⚠️ Live image generation fell back (${escapeHtmlForMyna(failReason)}) — synthesized a 2D concept image locally so you can still drag it to Slot E!`, 'bot');
+      appendMynaMessage(`ℹ️ Cloud 2D studio unavailable (${escapeHtmlForMyna(failReason)}) — synthesized a 2D concept image locally so you can still drag it to Slot E!`, 'bot');
     }
     imageUrl = renderProceduralConceptArt2D(prompt);
-    sourceLabel = 'Nano Banana Local Concept';
+    sourceLabel = '2D Concept Studio (Local)';
   }
 
   appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel);

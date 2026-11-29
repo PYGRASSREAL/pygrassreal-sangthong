@@ -725,10 +725,10 @@
       if (seedEl) seedEl.innerText = '7.8 KB';
       if (latEl) latEl.innerText = '0 ms';
     } else if (currentDisplayMode === 'splat') {
-      if (seedEl) seedEl.innerText = '2.4 MB (SPZ)';
+      if (seedEl) seedEl.innerText = '2.4 MB (.py3s 3DGS)';
       if (latEl) latEl.innerText = '12 ms';
     } else if (currentDisplayMode === 'print') {
-      if (seedEl) seedEl.innerText = '1.8 MB (3MF)';
+      if (seedEl) seedEl.innerText = '1.8 MB (.py3s Solid)';
       if (latEl) latEl.innerText = '18 ms';
     }
   }

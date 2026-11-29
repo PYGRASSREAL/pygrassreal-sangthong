@@ -1,6 +1,6 @@
 // =============================================================================
-// PYGRASSREAL SANGTHONG - SLOT E IMAGE-TO-3D CONJURER & BROWSER API KEY MANAGER
-// fal.ai speridlabs/idol + R2 Upload + Pixel-3DGS Relief Fallback + .txt Key Import
+// PYGRASSREAL SANGTHONG - SLOT E IMAGE-TO-3D CONJURER & UNIFIED STUDIO KEY BRIDGE
+// Single FAL_API_KEY powers both 2D Concept Art & 3D Idols (no API UI exposed on GUI)
 // Depends on: matchanu-presets.js, matchanu-conjurer.js (__MatchanuConjurerBridge)
 // =============================================================================
 (function () {
@@ -11,41 +11,45 @@
     return null;
   }
 
-  function updateKeyButtonBadge() {
-    const btn = document.getElementById('matchanu-key-btn');
-    if (!btn) return;
-    const hasAny = Boolean(
-      (localStorage.getItem('myna_chat_api_key') || '').trim() ||
-      (localStorage.getItem('fal_api_key') || '').trim() ||
-      (localStorage.getItem('pygrass_personal_api_key') || '').trim() ||
-      (localStorage.getItem('sangthong_firebase_config') || '').trim()
+  // Unified single-API resolver: FAL_API_KEY powers both 2D Nano Banana & 3D Idol
+  window.getSangThongUnifiedFalKey = function () {
+    const cfgKey = (
+      window.SANGTHONG_FAL_API_KEY ||
+      window.SANGTHONG_API_KEY ||
+      (window.SANGTHONG_FIREBASE_CONFIG && window.SANGTHONG_FIREBASE_CONFIG.falApiKey) ||
+      ''
     );
-    btn.classList.toggle('has-key', hasAny);
-    const labelEl = btn.querySelector('.key-label');
-    if (labelEl) {
-      labelEl.textContent = hasAny ? 'API ✓' : 'API';
+    return String(
+      cfgKey ||
+      localStorage.getItem('fal_api_key') ||
+      localStorage.getItem('pygrass_personal_api_key') ||
+      localStorage.getItem('gemini_api_key') ||
+      localStorage.getItem('myna_chat_api_key') ||
+      ''
+    ).trim();
+  };
+
+  window.setSangThongApiKey = function (apiKey) {
+    const clean = String(apiKey || '').trim();
+    if (clean) {
+      localStorage.setItem('fal_api_key', clean);
+    } else {
+      localStorage.removeItem('fal_api_key');
     }
-  }
-
-  window.openMatchanuApiKeyModal = function () {
-    if (!window.is3DActive) return;
-    const modal = document.getElementById('matchanu-apikey-modal');
-    if (!modal) return;
-    const chatIn = document.getElementById('input-chat-api-key');
-    const falIn = document.getElementById('input-fal-api-key');
-    const pyIn = document.getElementById('input-pygrass-api-key');
-    const fbIn = document.getElementById('input-firebase-config');
-    if (chatIn) chatIn.value = localStorage.getItem('myna_chat_api_key') || '';
-    if (falIn) falIn.value = localStorage.getItem('fal_api_key') || '';
-    if (pyIn) pyIn.value = localStorage.getItem('pygrass_personal_api_key') || '';
-    if (fbIn) fbIn.value = localStorage.getItem('sangthong_firebase_config') || '';
-    modal.style.display = 'flex';
+    return Boolean(clean);
   };
 
-  window.closeMatchanuApiKeyModal = function () {
-    const modal = document.getElementById('matchanu-apikey-modal');
-    if (modal) modal.style.display = 'none';
+  window.clearSangThongApiKey = function () {
+    localStorage.removeItem('fal_api_key');
+    localStorage.removeItem('pygrass_personal_api_key');
+    localStorage.removeItem('myna_chat_api_key');
+    localStorage.removeItem('gemini_api_key');
   };
+
+  // No-op modal compatibility stubs (API settings intentionally hidden from GUI)
+  window.openMatchanuApiKeyModal = function () {};
+  window.closeMatchanuApiKeyModal = function () {};
+  window.promptSetMatchanuApiKeys = window.openMatchanuApiKeyModal;
 
   window.openMatchanuHelpModal = function () {
     if (!window.is3DActive) return;
@@ -57,256 +61,6 @@
     const modal = document.getElementById('matchanu-help-modal');
     if (modal) modal.style.display = 'none';
   };
-
-  window.saveMatchanuApiKeysFromModal = function () {
-    const chatIn = document.getElementById('input-chat-api-key');
-    const falIn = document.getElementById('input-fal-api-key');
-    const pyIn = document.getElementById('input-pygrass-api-key');
-    const fbIn = document.getElementById('input-firebase-config');
-    const chatVal = (chatIn ? chatIn.value : '').trim();
-    const falVal = (falIn ? falIn.value : '').trim();
-    const pyVal = (pyIn ? pyIn.value : '').trim();
-    const fbVal = (fbIn ? fbIn.value : '').trim();
-
-    if (chatVal) localStorage.setItem('myna_chat_api_key', chatVal);
-    else localStorage.removeItem('myna_chat_api_key');
-
-    if (falVal) localStorage.setItem('fal_api_key', falVal);
-    else localStorage.removeItem('fal_api_key');
-
-    if (pyVal) localStorage.setItem('pygrass_personal_api_key', pyVal);
-    else localStorage.removeItem('pygrass_personal_api_key');
-
-    if (fbVal) localStorage.setItem('sangthong_firebase_config', fbVal);
-    else localStorage.removeItem('sangthong_firebase_config');
-
-    updateKeyButtonBadge();
-    if (window.SangThongHybridAI && typeof window.SangThongHybridAI.refreshStatus === 'function') {
-      window.SangThongHybridAI.init(true);
-      window.SangThongHybridAI.refreshStatus();
-    }
-    window.closeMatchanuApiKeyModal();
-    if (typeof showCharFloatingBubble === 'function') {
-      showCharFloatingBubble(chatVal || falVal || pyVal || fbVal ? '🔑 API / Firebase settings saved in browser!' : '🧹 API keys cleared (running in local mode)');
-    }
-  };
-
-  window.clearMatchanuApiKeysFromModal = function () {
-    const chatIn = document.getElementById('input-chat-api-key');
-    const falIn = document.getElementById('input-fal-api-key');
-    const pyIn = document.getElementById('input-pygrass-api-key');
-    const fbIn = document.getElementById('input-firebase-config');
-    const statusEl = document.getElementById('apikey-txt-status');
-    const fileIn = document.getElementById('input-apikey-txt-file');
-    if (chatIn) chatIn.value = '';
-    if (falIn) falIn.value = '';
-    if (pyIn) pyIn.value = '';
-    if (fbIn) fbIn.value = '';
-    if (fileIn) fileIn.value = '';
-    if (statusEl) {
-      statusEl.textContent = 'Supports AI_CHAT_API_KEY, FAL_API_KEY, NANO_BANANA_API_KEY, FIREBASE_CONFIG';
-      statusEl.classList.remove('ok');
-    }
-    localStorage.removeItem('myna_chat_api_key');
-    localStorage.removeItem('fal_api_key');
-    localStorage.removeItem('pygrass_personal_api_key');
-    localStorage.removeItem('sangthong_firebase_config');
-    updateKeyButtonBadge();
-    if (window.SangThongHybridAI && typeof window.SangThongHybridAI.refreshStatus === 'function') {
-      window.SangThongHybridAI.init(true);
-      window.SangThongHybridAI.refreshStatus();
-    }
-    if (typeof showCharFloatingBubble === 'function') {
-      showCharFloatingBubble('🧹 Cleared API keys from browser storage');
-    }
-  };
-
-  function parseApiKeysFromTxtContent(text) {
-    let chatKey = '';
-    let falKey = '';
-    let pygrassKey = '';
-    let firebaseConfig = '';
-    const lines = String(text || '').split(/\r?\n/);
-
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
-      if (!line || line.startsWith('#') || line.startsWith('//')) continue;
-
-      const kvMatch = line.match(/^([A-Za-z0-9_.\-]+)\s*[:=]\s*(.+)$/);
-      if (kvMatch) {
-        const k = kvMatch[1].trim().toUpperCase();
-        const v = kvMatch[2].trim().replace(/^["']|["']$/g, '').trim();
-        if (!v) continue;
-
-        if (k === 'FIREBASE_CONFIG' || k === 'FIREBASE_WEB_CONFIG') {
-          firebaseConfig = kvMatch[2].trim();
-        } else if (
-          k === 'AI_CHAT_API_KEY' ||
-          k === 'CHAT_API_KEY' ||
-          k === 'MYNA_API_KEY' ||
-          k === 'HANUMAN_API_KEY' ||
-          k === 'LLM_API_KEY'
-        ) {
-          chatKey = v;
-        } else if (k === 'FAL_API_KEY' || k === 'FAL_KEY' || k === 'FALAI_API_KEY' || k === 'IDOL_API_KEY') {
-          falKey = v;
-        } else if (
-          k === 'NANO_BANANA_API_KEY' ||
-          k === 'NANOBANANA_API_KEY' ||
-          k === 'BANANA_API_KEY' ||
-          k === 'PYGRASS_API_KEY' ||
-          k === 'PYGRASS_PERSONAL_API_KEY' ||
-          k === 'SIDA_API_KEY'
-        ) {
-          pygrassKey = v;
-        } else if (k === 'GEMINI_API_KEY' || k === 'GOOGLE_API_KEY') {
-          if (!pygrassKey) pygrassKey = v;
-          if (!chatKey) chatKey = v;
-        }
-        continue;
-      }
-
-      // Fallback for raw single-line keys without variable names
-      if (/^(AIza|pgr_)/i.test(line)) {
-        if (!pygrassKey) pygrassKey = line;
-        if (!chatKey) chatKey = line;
-      } else if (!falKey && (/^[0-9a-f-]{12,}:[0-9a-f]{16,}$/i.test(line) || /^(fal_|key_)/i.test(line))) {
-        falKey = line;
-      }
-    }
-
-    return { chatKey, falKey, pygrassKey, firebaseConfig };
-  }
-
-  function applyLoadedTxtKeys(fileName, text) {
-    const parsed = parseApiKeysFromTxtContent(text);
-    const chatIn = document.getElementById('input-chat-api-key');
-    const falIn = document.getElementById('input-fal-api-key');
-    const pyIn = document.getElementById('input-pygrass-api-key');
-    const fbIn = document.getElementById('input-firebase-config');
-    const statusEl = document.getElementById('apikey-txt-status');
-
-    const loadedLabels = [];
-    if (parsed.chatKey) {
-      if (chatIn) chatIn.value = parsed.chatKey;
-      localStorage.setItem('myna_chat_api_key', parsed.chatKey);
-      loadedLabels.push('AI_CHAT');
-    }
-    if (parsed.falKey) {
-      if (falIn) falIn.value = parsed.falKey;
-      localStorage.setItem('fal_api_key', parsed.falKey);
-      loadedLabels.push('FAL_3D');
-    }
-    if (parsed.pygrassKey) {
-      if (pyIn) pyIn.value = parsed.pygrassKey;
-      localStorage.setItem('pygrass_personal_api_key', parsed.pygrassKey);
-      loadedLabels.push('NANO_BANANA');
-    }
-    if (parsed.firebaseConfig) {
-      if (fbIn) fbIn.value = parsed.firebaseConfig;
-      localStorage.setItem('sangthong_firebase_config', parsed.firebaseConfig);
-      loadedLabels.push('FIREBASE_AI_LOGIC');
-    }
-
-    updateKeyButtonBadge();
-    if (window.SangThongHybridAI && typeof window.SangThongHybridAI.refreshStatus === 'function') {
-      window.SangThongHybridAI.init(true);
-      window.SangThongHybridAI.refreshStatus();
-    }
-
-    if (statusEl) {
-      if (loadedLabels.length > 0) {
-        statusEl.textContent = `✅ Loaded "${fileName}": found ${loadedLabels.join(' + ')} (saved)`;
-        statusEl.classList.add('ok');
-      } else {
-        statusEl.textContent = `⚠️ No keys found in "${fileName}" — check format: AI_CHAT_API_KEY=... or FAL_API_KEY=...`;
-        statusEl.classList.remove('ok');
-      }
-    }
-
-    if (loadedLabels.length > 0 && typeof showCharFloatingBubble === 'function') {
-      showCharFloatingBubble(`📄 Imported ${loadedLabels.join(' + ')} from ${fileName}!`);
-    }
-  }
-
-  function loadApiKeysFromTxtFile(file) {
-    if (!file) return;
-    if (file.size > 512 * 1024) {
-      const statusEl = document.getElementById('apikey-txt-status');
-      if (statusEl) {
-        statusEl.textContent = '⚠️ File too large (please use a .txt file under 512 KB)';
-        statusEl.classList.remove('ok');
-      }
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        applyLoadedTxtKeys(file.name, reader.result);
-      }
-    };
-    reader.onerror = () => {
-      const statusEl = document.getElementById('apikey-txt-status');
-      if (statusEl) {
-        statusEl.textContent = `❌ Failed to read "${file.name}"`;
-        statusEl.classList.remove('ok');
-      }
-    };
-    reader.readAsText(file, 'utf-8');
-  }
-
-  window.onApiTxtInputChange = function (e) {
-    const file = e && e.target && e.target.files && e.target.files[0];
-    if (file) loadApiKeysFromTxtFile(file);
-  };
-
-  window.onApiTxtDragOver = function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    const zone = document.getElementById('apikey-txt-dropzone');
-    if (zone) zone.classList.add('drag-over');
-  };
-
-  window.onApiTxtDragLeave = function () {
-    const zone = document.getElementById('apikey-txt-dropzone');
-    if (zone) zone.classList.remove('drag-over');
-  };
-
-  window.onApiTxtDrop = function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    window.onApiTxtDragLeave();
-    const file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) loadApiKeysFromTxtFile(file);
-  };
-
-  window.downloadSampleApiTxtTemplate = function () {
-    const template = [
-      '# PyGrassReal SangThong - Web API Key Template',
-      '# Paste your keys here and drag/attach this file into the 🔑 API modal on the page.',
-      '# (sangthong-api.txt is already excluded in .gitignore and firebase.json)',
-      '',
-      'AI_CHAT_API_KEY=',
-      'FAL_API_KEY=',
-      'NANO_BANANA_API_KEY=',
-      'GEMINI_API_KEY=',
-      'FIREBASE_CONFIG=',
-      ''
-    ].join('\n');
-
-    const blob = new Blob([template], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'sangthong-api.txt';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  };
-
-  window.promptSetMatchanuApiKeys = window.openMatchanuApiKeyModal;
-  updateKeyButtonBadge();
 
   function extractDroppedImagePayload(e, callback) {
     if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
@@ -677,7 +431,7 @@
     }
 
     if (typeof window.show3DLoader === 'function') {
-      window.show3DLoader('Sculpting 3D model from image with fal.ai Idol / Matchanu 2.0...');
+      window.show3DLoader('Sculpting 3D model from image with Matchanu Studio...');
     }
 
     // ⭐ สลับร่างเป็นเจ้าเงาะร่ายมนต์เสก 3DGS (character_dancer.glb) ทันทีในขณะที่ 3D กำลังเจนอยู่
@@ -688,7 +442,7 @@
     let meshBundle = null;
     let engineLabel = 'Pixel-3DGS Relief';
     let onlineErrorReason = '';
-    const falKey = (localStorage.getItem('fal_api_key') || '').trim();
+    const falKey = window.getSangThongUnifiedFalKey ? window.getSangThongUnifiedFalKey() : (localStorage.getItem('fal_api_key') || '').trim();
 
     try {
       try {
@@ -744,35 +498,35 @@
               glbUrl = extractGlbUrlFromResponse(jobData);
               if (glbUrl) break;
               if (jobData.status === 'FAILED') {
-                onlineErrorReason = 'fal.ai Job FAILED';
+                onlineErrorReason = 'Cloud 3D job failed';
                 break;
               }
             }
           }
           if (glbUrl) {
             meshBundle = await loadGlbUrlAsMeshBundle(glbUrl);
-            engineLabel = 'fal.ai Idol (R2)';
+            engineLabel = 'Matchanu Studio 3D';
           } else if (!onlineErrorReason) {
-            onlineErrorReason = 'No GLB URL returned by API';
+            onlineErrorReason = 'No 3D mesh returned';
           }
         } else {
           const errText = await genRes.text().catch(() => '');
           onlineErrorReason = genRes.status === 401 || genRes.status === 403
-            ? `HTTP ${genRes.status}: Invalid fal.ai Key`
+            ? `HTTP ${genRes.status}: Studio access unauthorized`
             : genRes.status === 402
-              ? 'HTTP 402: Insufficient fal.ai credits'
+              ? 'HTTP 402: Studio credits exhausted'
               : `HTTP ${genRes.status}${errText ? ' (' + errText.slice(0, 60) + ')' : ''}`;
         }
       } catch (err) {
         onlineErrorReason = (err && err.name === 'AbortError')
-          ? 'fal.ai request timed out'
-          : 'Worker / CORS server unreachable';
-        console.warn('[Slot E] fal.ai Idol online fallback to Pixel-3DGS Relief:', err);
+          ? 'Cloud 3D request timed out'
+          : 'Cloud 3D service unreachable';
+        console.warn('[Slot E] Cloud 3D fallback to Pixel-3DGS Relief:', err);
       }
 
       if (!meshBundle) {
         if (falKey && onlineErrorReason && typeof appendMynaMessage === 'function') {
-          appendMynaMessage(`⚠️ Could not sculpt 3D model online via fal.ai (${onlineErrorReason}) — falling back to local <strong>Pixel-3DGS 3D Relief</strong> sculpture immediately!`, 'bot');
+          appendMynaMessage(`ℹ️ Cloud 3D unavailable (${onlineErrorReason}) — sculpted a local <strong>Pixel-3DGS 3D Relief</strong> immediately!`, 'bot');
         }
         meshBundle = await createPixelReliefSculptureFromImage(imageUrl, cleanPrompt);
       }

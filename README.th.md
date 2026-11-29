@@ -75,6 +75,7 @@
 | **AI Parametric Seed (< 10 MB)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **บีบอัด & สตรีมบนเว็บ (Zero-Copy)** | ✅ *(Brotli/Zstd)* | ❌ *(30–100+ MB)* | ⚠️ *(10–30 MB)* | ✅ *(3–10 MB)* | ⚠️ | ❌ |
 | **One-File Dual Pipeline (Render + Print)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **มาตรฐานสากล (IANA Media Type)** | ✅ **`model/vnd.pygrassreal.py3s`** | ❌ | ❌ | ⏳ *(อยู่ระหว่างดำเนินการ)* | `model/gltf-binary` | `model/3mf` |
 
 > **สรุป:** `.ply`, `.splat`, `.spz` แสดงผล Splat ได้แต่ **สั่งพิมพ์ 3D ไม่ได้** ส่วน `.glb` และ `.3mf` เป็น Mesh แต่ **ไม่มี Radiance Cloud และ Parametric AI Seed** — ขณะที่ **`.py3s`** รวมทั้ง *Dehydrated AI Seed + 3DGS + Watertight Collision/Print Mesh* ไว้ในคอนเทนเนอร์เดียว
 
@@ -101,15 +102,15 @@
 - **เสกโมเดลพรีเซ็ต (`E`):** เลือกโมเดลด้านขวา (`Conch`, `Matchanu`, `Lotus`, `Crystal`) แล้วกด **`E`** (หรือคลิกปุ่มทอง `Summon on Sand`) จากนั้นคลิกซ้ายบนพื้นทรายเพื่อวาง (กด `Esc` เพื่อยกเลิก)
 - **ปรับแต่งโมเดลที่วางแล้ว:** คลิกซ้ายที่โมเดลบนพื้นทรายเพื่อเปิดแถบเครื่องมือ **Move (`✥`) / Rotate (`↻`) / Scale (`⤢`) / Delete (`🗑️` หรือปุ่ม `Delete`)**
 - **เลือกหลายชิ้น & กระเป๋า 3D (`B`):** กด **`Shift + Click`** บนโมเดล หรือกด **`B`** เพื่อเปิดหน้าต่าง **🎒 3D Bag** จัดการ/ลบหลายชิ้นพร้อมกัน
-- **สลับโหมด & ส่งออก (`T`):** กด **`T`** เพื่อสลับ **`3DGS (SPZ)` ⇄ `Solid (3MF)`**, กด `View Collision` ดูโครงสร้าง, และกด **`.py3s`** เพื่อดาวน์โหลดไฟล์คอนเทนเนอร์พร้อมพิมพ์ 3D
+- **สลับโหมด & ส่งออก (`T`):** กด **`T`** เพื่อสลับ **`.py3s (3DGS)` ⇄ `.py3s (Solid)`**, กด `View Collision` ดูโครงสร้าง, และกด **`.py3s`** เพื่อดาวน์โหลดไฟล์คอนเทนเนอร์พร้อมพิมพ์ 3D
 - **คุยกับนกขุนทอง AI ➔ เจนภาพ 2D ➔ ปั้น 3D (Slot E):**
-  1. พิมพ์ในแชทนกขุนทองมุมซ้ายล่าง เช่น `generate image golden conch` หรือกดชิป **`[8] 🎨 Generate 2D`**
+  1. พิมพ์ในแชทนกขุนทองมุมซ้ายล่าง เช่น `generate image golden conch` หรือกดชิป **`[8] 🎨 Generate 2D Art`**
   2. ลากการ์ดภาพที่ได้ไปวางบนปุ่มสีทอง **`Summon on Sand (Press E)`** หรือวางลงบนหาดทราย 3D โดยตรง (หรือเปิด **`🖼️ Images Vault`** เพื่อดู/ถ่าย Snapshot 3D แล้วกด `⚡ 3D (E)`)
-  3. ระบบจะปั้นภาพเป็นโมเดล 3D ผ่าน `fal.ai` Idol (หากไม่ใส่ API Key จะสังเคราะห์ **Pixel-3DGS 3D Relief** ในเครื่องให้อัตโนมัติทันที)
+  3. ระบบจะปั้นภาพเป็นโมเดล `.py3s` 3D ผ่าน Unified Studio Worker (หากออฟไลน์จะสังเคราะห์ **Pixel-3DGS 3D Relief** ในเครื่องให้อัตโนมัติทันที)
 
-### 4. ตั้งค่าคีย์เสริม (ไม่บังคับ — ระบบแชท AI ใช้งานได้ทันทีโดยไม่ต้องใส่ Key)
+### 4. ระบบ Hybrid AI และการจัดเก็บในเครื่อง (ไม่ต้องตั้งค่าคีย์บน GUI)
 - **ระบบแชทนกขุนทอง AI พร้อมใช้งานทันที** ผ่าน Chrome On-Device Gemini Nano + Firebase AI Logic (ป้องกันด้วย App Check)
-- คลิกปุ่ม **`🔑 API`** มุมขวาบนของ Studio Panel เฉพาะกรณีต้องการใส่ Key เสริมสำหรับปั้น 3D (`FAL_API_KEY`) หรือเจนภาพ 2D (`NANO_BANANA_API_KEY`) ลงใน `localStorage` (หรือลากไฟล์ `sangthong-api.txt` มาวาง) — หากไม่ใส่ Key ทุกฟีเจอร์ยังคงเล่นได้ครบในโหมด **Local / Offline Fallback**
+- **การสร้างภาพ 2D (FLUX.2 Pro) และปั้น 3D (Slot E)** ใช้เส้นทางเชื่อมต่อชุดเดียวกันในฝั่งหลังบ้าน พร้อมระบบสำรองในเครื่องอัตโนมัติ โดยไม่ต้องแสดงหรือตั้งค่า API Key บนหน้า GUI
 
 ---
 
@@ -131,4 +132,6 @@ pygrassreal-sangthong/
 ## 👥 ทีมผู้พัฒนา (Development Team)
 * **ทีม:** PyGrassReal Ai
 * **สังกัด:** PyGrassReal Ecosystem
+* **สถานะสมาชิกโครงการ:** Official Member, **NVIDIA Inception Program**
+* **มาตรฐานไฟล์สากล (IANA):** ขึ้นทะเบียน IANA Media Type **`model/vnd.pygrassreal.py3s`** สำหรับฟอร์แมต `.py3s`
 * **ประสบการณ์:** ผู้ส่งผลงานแก้ไขโจทย์สำเร็จ (**`GALACTIC PROBLEM SOLVER`**) ในเวที NASA International Space Apps Challenge 2026

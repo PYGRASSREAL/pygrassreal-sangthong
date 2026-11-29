@@ -211,9 +211,9 @@ async function refreshHybridStatusPill() {
   } else if (hasFirebase) {
     updateStatusPill('cloud', '☁️ Cloud Ready: Firebase AI Logic + App Check');
   } else if ((localStorage.getItem('myna_chat_api_key') || localStorage.getItem('pygrass_personal_api_key') || '').trim()) {
-    updateStatusPill('cloud', '☁️ Cloud Ready: Direct Gemini API');
+    updateStatusPill('cloud', '☁️ Cloud Ready: Studio Hybrid AI');
   } else {
-    updateStatusPill('local', '🪶 Hybrid Mode: Local Engine (Add Firebase / Key for Cloud)');
+    updateStatusPill('local', '🪶 Hybrid Mode: Local Studio Engine');
   }
 }
 

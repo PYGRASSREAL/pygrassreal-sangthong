@@ -1,10 +1,10 @@
-# 🐚 PyGrassReal SangThong (ไพกราสเรียล สังข์ทอง)
+# 🐚 PyGrassReal SangThong
 ### On-Device Hybrid Spatial AI for 3D Generation & Instant Web Hydration
 > **Built with Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
 
 🌐 **Live Demo (Firebase Hosting):** https://pygrassreal-sangthong.web.app
 
-[อ่านภาษาไทย](README.th.md)
+🇹🇭 [Thai Version (README.th.md)](README.th.md)
 
 ---
 
@@ -77,6 +77,7 @@
 | **AI Parametric Seed (< 10 MB)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
 | **Web Compression & Streaming (Zero-Copy)** | ✅ *(Brotli/Zstd)* | ❌ *(30–100+ MB)* | ⚠️ *(10–30 MB)* | ✅ *(3–10 MB)* | ⚠️ | ❌ |
 | **One-File Dual Pipeline (Render + Print)** | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| **Global Standard (IANA Media Type)** | ✅ **`model/vnd.pygrassreal.py3s`** | ❌ | ❌ | ⏳ *(In Progress)* | `model/gltf-binary` | `model/3mf` |
 
 > **Summary:** `.ply`, `.splat`, and `.spz` can display splats but **do not support direct 3D printing**. `.glb` and `.3mf` contain meshes but **lack a radiance cloud and parametric AI seed**. **`.py3s`** brings the *Dehydrated AI Seed, 3DGS, and Watertight Collision/Print Mesh* together in one container.
 
@@ -103,15 +104,15 @@
 - **Summon a preset (`E`):** Choose a model on the right (`Conch`, `Matchanu`, `Lotus`, or `Crystal`). Press **`E`** or click the gold `Summon on Sand` button, then left-click the sand to place it. Press `Esc` to cancel.
 - **Edit a placed model:** Left-click the model on the sand to open the **Move (`✥`) / Rotate (`↻`) / Scale (`⤢`) / Delete (`🗑️` or the `Delete` key)** tools.
 - **Select multiple models & use the 3D Bag (`B`):** Use **`Shift + Click`** on models or press **`B`** to open the **🎒 3D Bag** and manage or delete multiple items at once.
-- **Switch modes & export (`T`):** Press **`T`** to toggle between **`3DGS (SPZ)`** and **`Solid (3MF)`**. Select `View Collision` to inspect the structure and click **`.py3s`** to download the 3D-print-ready container.
+- **Switch modes & export (`T`):** Press **`T`** to toggle between **`.py3s (3DGS)`** and **`.py3s (Solid)`**. Select `View Collision` to inspect the structure and click **`.py3s`** to download the 3D-print-ready container.
 - **Chat with the Golden Myna AI ➔ Generate a 2D Image ➔ Sculpt it in 3D (Slot E):**
-  1. In the Golden Myna chat at the bottom left, type a prompt such as `generate image golden conch` or click the **`[8] 🎨 Generate 2D`** chip.
+  1. In the Golden Myna chat at the bottom left, type a prompt such as `generate image golden conch` or click the **`[8] 🎨 Generate 2D Art`** chip.
   2. Drag the resulting image card onto the gold **`Summon on Sand (Press E)`** button or directly onto the 3D beach. You can also open **`🖼️ Images Vault`** to view or capture a 3D snapshot and click `⚡ 3D (E)`.
-  3. The app sculpts the image into a 3D model with `fal.ai` Idol. Without an API key, it immediately creates a local **Pixel-3DGS 3D Relief**.
+  3. The app sculpts the image into an interactive `.py3s` 3D model via the unified Studio Worker (with instant local **Pixel-3DGS 3D Relief** synthesis when offline).
 
-### 4. Optional Studio Keys (Myna AI Chat Works Built-in Without Keys)
+### 4. Built-in Hybrid AI & Local Studio Storage (Zero Key Setup on UI)
 - **Myna Bird AI Chat works automatically** via Chrome On-Device Gemini Nano + Firebase AI Logic (protected by App Check).
-- Optionally click **`🔑 API`** at the top right of the Studio Panel to add `FAL_API_KEY` (cloud 3D sculpting) or `NANO_BANANA_API_KEY` (2D concept art) in `localStorage`, or drag in a `sangthong-api.txt` file. With no keys, all features still run cleanly in **Local / Offline Fallback** mode.
+- **2D Concept Art & 3D Slot E** share a single unified backend pipeline (`FLUX.2 Pro` + `Idol 3D`) with automatic local fallback—no API key setup is required on the studio UI.
 
 ---
 
@@ -134,4 +135,6 @@ pygrassreal-sangthong/
 ## 👥 Development Team
 * **Team:** PyGrassReal Ai
 * **Affiliation:** PyGrassReal Ecosystem
+* **Program Membership:** Official Member, **NVIDIA Inception Program**
+* **Global Standard (IANA):** Registered IANA Media Type **`model/vnd.pygrassreal.py3s`** for `.py3s`
 * **Experience:** Successfully submitted a challenge solution (**`GALACTIC PROBLEM SOLVER`**) at the NASA International Space Apps Challenge 2026
