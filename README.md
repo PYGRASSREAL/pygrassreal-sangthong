@@ -1,10 +1,8 @@
 # 🐚 PyGrassReal SangThong
 ### On-Device Hybrid Spatial AI for 3D Generation & Instant Web Hydration
-> **Built with Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
+> **Built with Gemini 3.8 Flash, Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
 
 🌐 **Live Demo (Firebase Hosting):** https://pygrassreal-sangthong.web.app
-
-🇹🇭 [Thai Version (README.th.md)](README.th.md)
 
 ---
 
