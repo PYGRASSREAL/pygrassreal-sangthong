@@ -402,7 +402,7 @@
           <span class="modal-title-icon">🖼️</span>
           <div>
             <h3 class="modal-title">Local 2D Image Vault (On Your Device)</h3>
-            <p class="modal-subtitle">Stored in browser IndexedDB • Drag into Slot E or Save .png anytime</p>
+            <p class="modal-subtitle">Saved locally in browser IndexedDB (not on cloud). Resetting/clearing browser data will erase items—export .png or re-fetch from fal.ai anytime.</p>
           </div>
         </div>
         <button class="modal-close-btn" onclick="toggleImageBagModal(false)" title="Close Window">✕</button>
@@ -507,15 +507,18 @@
             2D/3D enhancement keys (stored locally in <code>localStorage</code>):</p>
           <ul class="help-list">
             <li><strong>⚡ Hybrid AI Chat (Built-in):</strong> Automatically uses Chrome Gemini Nano offline or falls
-              back to Cloud Gemini 2.5 via Firebase AI Logic—no key setup needed.</li>
+              back to Cloud Gemini (<code>gemini-3.8-flash</code> / <code>gemini-3.5-flash-lite</code>) via Firebase AI Logic—no key setup needed.</li>
             <li><strong>🎨 Nano Banana / Gemini Image Key (Optional):</strong> Generates high-detail 2D concept art via
               <code>gemini-2.5-flash-image</code> directly in the browser (otherwise uses local Canvas 2D synthesis).
             </li>
             <li><strong>🎨 PyGrassReal API Key (Optional):</strong> Connects to <code>api.pygrassreal.ai</code> for
               Nano Banana 2D generation (Myna Chat AI works automatically without any key).</li>
             <li><strong>🗿 fal.ai API Key (<code>FAL_API_KEY</code>):</strong> Used when dropping 2D images onto Slot
-              <strong>(E)</strong> to reconstruct 3D Idols via <code>speridlabs/idol</code> (buffered via Cloudflare
-              R2). Without a key, a <strong>Pixel-3DGS</strong> relief sculpture is synthesized locally.
+              <strong>(E)</strong> to reconstruct 3D Idols via <code>speridlabs/idol</code>. Without a key, a
+              <strong>Pixel-3DGS</strong> relief sculpture is synthesized locally. <em>Note: All generated images &amp; 3D
+              assets are stored locally in your browser only (not saved on Cloudflare/cloud); clearing browser data or
+              resetting will erase them, so export <code>.png</code>/<code>.py3s</code> or re-download from your
+              <code>fal.ai</code> account.</em>
             </li>
           </ul>
         </div>
