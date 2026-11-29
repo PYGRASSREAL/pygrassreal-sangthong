@@ -58,10 +58,12 @@ function updateStatusPill(mode, text) {
   pill.textContent = text;
 }
 
+const NANO_LANG_OPTS = { expectedOutputs: [{ type: 'text', languages: ['en'] }] };
+
 async function checkChromeOnDeviceNano() {
   try {
     if (typeof window.LanguageModel !== 'undefined' && typeof window.LanguageModel.availability === 'function') {
-      const status = await window.LanguageModel.availability();
+      const status = await window.LanguageModel.availability(NANO_LANG_OPTS);
       if (status === 'available' || status === 'readily' || status === 'downloadable') {
         return status;
       }
@@ -90,15 +92,22 @@ function initFirebaseHybridAI(forceReload = false) {
     const existing = getApps();
     firebaseApp = existing.length > 0 ? existing[0] : initializeApp(cfg);
 
-    // Enable App Check Debug Token on localhost or when no Enterprise site key is supplied
+    const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     const siteKey = (window.SANGTHONG_APPCHECK_SITE_KEY || localStorage.getItem(LS_APPCHECK_SITE_KEY) || '').trim();
-    if (!siteKey || location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
-    }
+    const explicitDebugToken = (
+      (typeof window.SANGTHONG_APPCHECK_DEBUG_TOKEN === 'string' && window.SANGTHONG_APPCHECK_DEBUG_TOKEN) ||
+      localStorage.getItem('sangthong_appcheck_debug_token') ||
+      ''
+    ).trim();
 
-    if (!appCheckInstance) {
+    // Only initialize App Check on localhost when a registered debug token is explicitly supplied,
+    // preventing 403 debug-token exchange spam in local dev while enforcing App Check on hosted origins.
+    if (!appCheckInstance && siteKey && (!isLocalHost || explicitDebugToken)) {
+      if (isLocalHost && explicitDebugToken) {
+        self.FIREBASE_APPCHECK_DEBUG_TOKEN = explicitDebugToken;
+      }
       appCheckInstance = initializeAppCheck(firebaseApp, {
-        provider: new ReCaptchaEnterpriseProvider(siteKey || '6LdPlaceholderDebugSiteKey000000000000'),
+        provider: new ReCaptchaEnterpriseProvider(siteKey),
         isTokenAutoRefreshEnabled: true
       });
     }
@@ -120,6 +129,7 @@ async function runChromeNanoPrompt(promptText, systemPrompt) {
   const fullPrompt = systemPrompt ? `${systemPrompt}\n\nUser: ${promptText}` : promptText;
   if (typeof window.LanguageModel !== 'undefined' && typeof window.LanguageModel.create === 'function') {
     const session = await window.LanguageModel.create({
+      ...NANO_LANG_OPTS,
       initialPrompts: systemPrompt ? [{ role: 'system', content: systemPrompt }] : undefined
     });
     try {

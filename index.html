@@ -149,7 +149,8 @@
 
     <div class="myna-chat-body" id="myna-chat-body">
       <div class="hybrid-ai-status-pill is-local" id="hybrid-ai-status-pill"
-        title="Firebase AI Logic Hybrid Inference Status (On-Device Gemini Nano ⇄ Cloud)">⚡ Hybrid AI: Detecting...</div>
+        title="Firebase AI Logic Hybrid Inference Status (On-Device Gemini Nano ⇄ Cloud)">⚡ Hybrid AI: Detecting...
+      </div>
       <!-- Game Style Message Stream -->
       <div class="myna-message-stream" id="myna-messages">
         <div class="myna-msg myna-bot">
@@ -227,6 +228,17 @@
             <line x1="12" y1="17" x2="12.01" y2="17"></line>
           </svg>
           <span>Help</span>
+        </button>
+        <button class="matchanu-key-btn" id="matchanu-key-btn" onclick="openMatchanuApiKeyModal()"
+          title="Studio Key (One unified key for Cloud 2D &amp; 3D — AI Chat works built-in)">
+          <span class="key-status-dot" aria-hidden="true"></span>
+          <svg class="key-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="7.5" cy="15.5" r="4.5"></circle>
+            <path d="m21 2-9.6 9.6"></path>
+            <path d="m15.5 7.5 3 3L22 7l-3-3"></path>
+          </svg>
+          <span class="key-label">Key</span>
         </button>
         <button class="matchanu-toggle-btn" id="matchanu-panel-toggle" onclick="toggleMatchanuPanel()"
           title="Minimize / Expand Panel">−</button>
@@ -391,7 +403,8 @@
           <span class="modal-title-icon">🖼️</span>
           <div>
             <h3 class="modal-title">Local 2D Image Vault (On Your Device)</h3>
-            <p class="modal-subtitle">Saved locally in browser IndexedDB (not on cloud). Clearing browser data will erase items—export .png anytime.</p>
+            <p class="modal-subtitle">Saved locally in browser IndexedDB (not on cloud). Clearing browser data will
+              erase items—export .png anytime.</p>
           </div>
         </div>
         <button class="modal-close-btn" onclick="toggleImageBagModal(false)" title="Close Window">✕</button>
@@ -433,6 +446,87 @@
     </div>
   </div>
 
+  <!-- Modal: Unified Studio Key (Single Input) -->
+  <div id="matchanu-apikey-modal" class="matchanu-apikey-modal" style="display: none;"
+    onclick="if(event.target===this) closeMatchanuApiKeyModal()">
+    <div class="matchanu-apikey-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 style="margin:0;font-size:15px;color:#fde047;">🔑 Studio Key Settings</h3>
+        <button class="modal-close-btn" onclick="closeMatchanuApiKeyModal()" title="Close">✕</button>
+      </div>
+      <p style="margin:6px 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+        <span
+          style="display:inline-block;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:600;margin-bottom:6px;">
+          ✅ Hybrid AI Chat Built-in (Gemini Nano + Firebase AI Logic)
+        </span><br />
+        Enter <strong>one unified key</strong> below for both Cloud 2D Art &amp; 3D Idol sculpting (saved only in your
+        browser
+        <code>localStorage</code>). Leave blank for automatic local mode.
+      </p>
+      <div class="matchanu-txt-dropzone" id="apikey-txt-dropzone"
+        onclick="document.getElementById('input-apikey-txt-file').click()" ondragover="onApiTxtDragOver(event)"
+        ondragleave="onApiTxtDragLeave(event)" ondrop="onApiTxtDrop(event)">
+        <input type="file" id="input-apikey-txt-file" accept=".txt,.env,.key,text/plain" style="display:none;"
+          onchange="onApiTxtInputChange(event)" />
+        <div class="txt-drop-title">📄 Click or drag &amp; drop <code>sangthong-api.txt</code> here</div>
+        <div class="txt-drop-sub" id="apikey-txt-status">Supports single key in .txt (drag &amp; drop or browse)</div>
+        <button type="button" class="matchanu-txt-sample-btn"
+          onclick="event.stopPropagation(); downloadSampleApiTxtTemplate()">⬇ Download Template
+          sangthong-api.txt</button>
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-fal-api-key">🔑 Unified Studio Key (Cloud 2D Art + 3D Idol)</label>
+        <input type="password" id="input-fal-api-key" placeholder="Paste single Studio Key here (Optional)"
+          autocomplete="off" />
+      </div>
+      <div class="matchanu-apikey-actions">
+        <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear</button>
+        <button type="button" class="matchanu-apikey-btn close" onclick="closeMatchanuApiKeyModal()">Cancel</button>
+        <button type="button" class="matchanu-apikey-btn save" onclick="saveMatchanuApiKeysFromModal()">Save &amp;
+          Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Unified Studio Key (Single Input) -->
+  <div id="matchanu-apikey-modal" class="matchanu-apikey-modal" style="display: none;"
+    onclick="if(event.target===this) closeMatchanuApiKeyModal()">
+    <div class="matchanu-apikey-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 style="margin:0;font-size:15px;color:#fde047;">🔑 Studio Key Settings</h3>
+        <button class="modal-close-btn" onclick="closeMatchanuApiKeyModal()" title="Close">✕</button>
+      </div>
+      <p style="margin:6px 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.45;">
+        <span
+          style="display:inline-block;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:600;margin-bottom:6px;">
+          ✅ Hybrid AI Chat Built-in (Gemini Nano + Firebase AI Logic)
+        </span><br />
+        Enter <strong>one unified key</strong> below for both Cloud 2D Art &amp; 3D Idol sculpting (saved only in your
+        browser
+        <code>localStorage</code>). Leave blank for automatic local mode.
+      </p>
+      <div class="matchanu-txt-dropzone" id="apikey-txt-dropzone"
+        onclick="document.getElementById('input-apikey-txt-file').click()" ondragover="onApiTxtDragOver(event)"
+        ondragleave="onApiTxtDragLeave(event)" ondrop="onApiTxtDrop(event)">
+        <input type="file" id="input-apikey-txt-file" accept=".txt,.env,.key,text/plain" style="display:none;"
+          onchange="onApiTxtInputChange(event)" />
+        <div class="txt-drop-title">📄 Click or drag &amp; drop <code>sangthong-api.txt</code> here</div>
+        <div class="txt-drop-sub" id="apikey-txt-status">Optional quick import from text file</div>
+      </div>
+      <div class="matchanu-apikey-field">
+        <label for="input-fal-api-key">🔑 Unified Studio Key (Cloud 2D Art + 3D Idol)</label>
+        <input type="password" id="input-fal-api-key" placeholder="Paste single Studio Key here (Optional)"
+          autocomplete="off" />
+      </div>
+      <div class="matchanu-apikey-actions">
+        <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear</button>
+        <button type="button" class="matchanu-apikey-btn close" onclick="closeMatchanuApiKeyModal()">Cancel</button>
+        <button type="button" class="matchanu-apikey-btn save" onclick="saveMatchanuApiKeysFromModal()">Save &amp;
+          Apply</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Help & Studio Manual -->
   <div id="matchanu-help-modal" class="matchanu-apikey-modal" style="display: none;"
     onclick="if(event.target===this) closeMatchanuHelpModal()">
@@ -452,10 +546,15 @@
             <li><strong>⚡ Hybrid AI Chat (Built-in):</strong> Automatically uses Chrome Gemini Nano offline or falls
               back seamlessly to Cloud Gemini via Firebase AI Logic.</li>
             <li><strong>🎨 2D Concept Art &amp; Slot E .py3s Sculpting:</strong> Generates 2D concept art and sculpts
-              interactive <code>.py3s</code> 3D Idols directly onto Crystal Island (with automatic local <strong>Pixel-3DGS</strong> relief fallback inside <code>.py3s</code> when offline).</li>
-            <li><strong>💾 Local Device Storage:</strong> Generated 2D images and <code>.py3s</code> 3D assets are stored locally in your
-              browser (<code>IndexedDB</code> / <code>localStorage</code>); export <code>.png</code> or <code>.py3s</code>
-              anytime to keep a backup copy.</li>
+              interactive <code>.py3s</code> 3D Idols directly onto Crystal Island (with automatic local
+              <strong>Pixel-3DGS</strong> relief fallback inside <code>.py3s</code> when offline).
+            </li>
+            <li><strong>💾 Local Device Storage:</strong> Generated 2D images and <code>.py3s</code> 3D assets are
+              stored locally in your
+              browser (<code>IndexedDB</code> / <code>localStorage</code>); export <code>.png</code> or
+              <code>.py3s</code>
+              anytime to keep a backup copy.
+            </li>
           </ul>
         </div>
 
@@ -473,28 +572,40 @@
         <div class="help-section">
           <div class="help-section-title">🛠️ 3. Interactive Tools &amp; .py3s Shortcuts</div>
           <div class="help-grid">
-            <div class="help-tool-item"><strong>E / Summon .py3s</strong><span>Toggle <code>.py3s</code> placement reticle (click sand to
-                place / <code>Esc</code> to cancel) or drop a 2D image to conjure a <code>.py3s</code> Idol.</span></div>
-            <div class="help-tool-item"><strong>✥ Move</strong><span>Left-click any placed <code>.py3s</code> model ➔ choose Move to
-                drag it across the sand.</span></div>
-            <div class="help-tool-item"><strong>↻ Rotate</strong><span>Rotate selected <code>.py3s</code> model 360° by dragging or using
-                the slider.</span></div>
-            <div class="help-tool-item"><strong>⤢ Scale</strong><span>Resize selected <code>.py3s</code> model smoothly up or down.</span>
+            <div class="help-tool-item"><strong>E / Summon .py3s</strong><span>Toggle <code>.py3s</code> placement
+                reticle (click sand to
+                place / <code>Esc</code> to cancel) or drop a 2D image to conjure a <code>.py3s</code> Idol.</span>
             </div>
-            <div class="help-tool-item"><strong>🗑️ Bin / Delete</strong><span>Remove selected <code>.py3s</code> model (or press
+            <div class="help-tool-item"><strong>✥ Move</strong><span>Left-click any placed <code>.py3s</code> model ➔
+                choose Move to
+                drag it across the sand.</span></div>
+            <div class="help-tool-item"><strong>↻ Rotate</strong><span>Rotate selected <code>.py3s</code> model 360° by
+                dragging or using
+                the slider.</span></div>
+            <div class="help-tool-item"><strong>⤢ Scale</strong><span>Resize selected <code>.py3s</code> model smoothly
+                up or down.</span>
+            </div>
+            <div class="help-tool-item"><strong>🗑️ Bin / Delete</strong><span>Remove selected <code>.py3s</code> model
+                (or press
                 <code>Delete</code>).</span></div>
-            <div class="help-tool-item"><strong>SHIFT+Click / Key B</strong><span>Multi-select <code>.py3s</code> models &amp; toggle the
+            <div class="help-tool-item"><strong>SHIFT+Click / Key B</strong><span>Multi-select <code>.py3s</code> models
+                &amp; toggle the
                 floating <strong>🎒 3D Bag</strong>.</span></div>
             <div class="help-tool-item"><strong>🖼️ Images Vault</strong><span>Local IndexedDB gallery storing 2D art
                 &amp; <code>.py3s</code> snapshots. Drag to Slot E or save as <code>.png</code>.</span></div>
-            <div class="help-tool-item"><strong>T / .py3s Layer Mode</strong><span>Toggle <code>.py3s</code> display between
-                <strong>3DGS Visual</strong> splats and <strong>Solid Print Mesh</strong> inside the same <code>.py3s</code> file.</span></div>
-            <div class="help-tool-item"><strong>🌐 View Collision / 💾 .py3s</strong><span>Inspect 1:1 <code>.py3s</code> collision
+            <div class="help-tool-item"><strong>T / .py3s Layer Mode</strong><span>Toggle <code>.py3s</code> display
+                between
+                <strong>3DGS Visual</strong> splats and <strong>Solid Print Mesh</strong> inside the same
+                <code>.py3s</code> file.</span></div>
+            <div class="help-tool-item"><strong>🌐 View Collision / 💾 .py3s</strong><span>Inspect 1:1
+                <code>.py3s</code> collision
                 wireframe &amp; export <code>.py3s</code> container for 3D printing.</span></div>
-            <div class="help-tool-item"><strong>WASD / Shift / Space</strong><span>Walk, sprint, and jump while <code>.py3s</code> bags
+            <div class="help-tool-item"><strong>WASD / Shift / Space</strong><span>Walk, sprint, and jump while
+                <code>.py3s</code> bags
                 stay open (drag mouse to orbit, scroll to zoom).</span></div>
             <div class="help-tool-item"><strong>🐚 Key H / Conch Home</strong><span>Warp back to the Sacred Golden
-                Conch <code>.py3s</code> altar anytime with sparkling flower VFX (press <code>H</code> or click <code>🐚 CONCH HOME</code>).</span>
+                Conch <code>.py3s</code> altar anytime with sparkling flower VFX (press <code>H</code> or click
+                <code>🐚 CONCH HOME</code>).</span>
             </div>
             <div class="help-tool-item"><strong>🤸 Actions &amp; Camera</strong><span><code>Shift+Space</code>: Forward
                 Flip, <code>V</code>: Victory, <code>C</code>: Follow / 360° Orbit cam (stand idle 8s to dance).</span>
@@ -503,7 +614,8 @@
         </div>
 
         <div class="help-section">
-          <div class="help-section-title">📊 4. Format Comparison: How <code>.py3s</code> Surpasses Existing Formats</div>
+          <div class="help-section-title">📊 4. Format Comparison: How <code>.py3s</code> Surpasses Existing Formats
+          </div>
           <div class="help-compare-wrap">
             <table class="help-compare-table help-compare-matrix">
               <thead>
@@ -587,15 +699,18 @@
           <blockquote class="help-summary-callout">
             <strong>Summary:</strong> <code>.ply</code>, <code>.splat</code>, and <code>.spz</code> can display splats
             but <strong>do not support direct 3D printing</strong>. <code>.glb</code> and <code>.3mf</code> contain
-            meshes but <strong>lack a radiance cloud and parametric AI seed</strong>. <strong><code>.py3s</code></strong>
+            meshes but <strong>lack a radiance cloud and parametric AI seed</strong>.
+            <strong><code>.py3s</code></strong>
             (IANA Media Type: <code>model/vnd.pygrassreal.py3s</code>) brings the <em>Dehydrated AI Seed, 3DGS, and
-            Watertight Collision/Print Mesh</em> together in one container—built by <strong>PyGrassReal AI</strong>
+              Watertight Collision/Print Mesh</em> together in one container—built by <strong>PyGrassReal AI</strong>
             (<strong>NVIDIA Inception Program Member</strong>).
           </blockquote>
         </div>
       </div>
 
       <div class="matchanu-apikey-actions" style="margin-top:12px;">
+        <button type="button" class="matchanu-apikey-btn close"
+          onclick="closeMatchanuHelpModal(); openMatchanuApiKeyModal();">🔑 Studio Key</button>
         <button type="button" class="matchanu-apikey-btn save" onclick="closeMatchanuHelpModal()">Got It, Close</button>
       </div>
     </div>
@@ -626,15 +741,15 @@
   <script src="js/matchanu-vfx.js?v=20261128_v6"></script>
   <script src="js/matchanu-conjurer.js?v=20261129_py3s_mode"></script>
   <script src="js/matchanu-transform-bag-ui.js?v=20261128_v6"></script>
-  <script src="js/matchanu-slot-e-api.js?v=20261129_single_api"></script>
+  <script src="js/matchanu-slot-e-api.js?v=20261129_fal_txt"></script>
   <script src="js/character.js?v=20261128_warp_v8"></script>
   <script src="js/concept-art-2d.js?v=20261121_97"></script>
-  <script type="module" src="js/firebase-hybrid-ai.js?v=20261129_v7"></script>
+  <script type="module" src="js/firebase-hybrid-ai.js?v=20261129_fix403"></script>
   <script src="js/ai-companion.js?v=20261128_bubble_v2"></script>
   <script src="js/myna-chat-engine.js?v=20261129_py3s_mode"></script>
   <script src="js/image-bag-db.js?v=20261121_97"></script>
-  <script src="js/timeline.js?v=20261129_v101"></script>
-  <script src="js/app.js?v=20261129_v97"></script>
+  <script src="js/timeline.js?v=20261129_retry_v102"></script>
+  <script src="js/app.js?v=20261129_v98"></script>
 </body>
 
 </html>

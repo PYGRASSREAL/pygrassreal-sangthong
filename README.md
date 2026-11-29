@@ -108,9 +108,9 @@
   2. Drag the resulting image card onto the gold **`Summon on Sand (Press E)`** button or directly onto the 3D beach. You can also open **`🖼️ Images Vault`** to view or capture a 3D snapshot and click `⚡ 3D (E)`.
   3. The app sculpts the image into an interactive `.py3s` 3D model via the unified Studio Worker (with instant local **Pixel-3DGS 3D Relief** synthesis when offline).
 
-### 4. Built-in Hybrid AI & Local Studio Storage (Zero Key Setup on UI)
+### 4. Built-in Hybrid AI & Unified Studio Key
 - **Myna Bird AI Chat works automatically** via Chrome On-Device Gemini Nano + Firebase AI Logic (protected by App Check).
-- **2D Concept Art & 3D Slot E** share a single unified backend pipeline (`FLUX.2 Pro` + `Idol 3D`) with automatic local fallback—no API key setup is required on the studio UI.
+- Click **`🔑 Key`** at the top right of the Studio Panel to enter **one unified Studio Key** (or drag and drop `sangthong-api.txt`) for both Cloud 2D Art and Slot E `.py3s` 3D sculpting (`localStorage`), with automatic local fallback when left blank.
 
 ---
 

@@ -47,6 +47,7 @@ function switchTo2D() {
   const mp = document.getElementById('matchanu-studio-panel');
   const ib = document.getElementById('image-bag-modal');
   const pm = document.getElementById('placed-items-modal');
+  const ak = document.getElementById('matchanu-apikey-modal');
   const hm = document.getElementById('matchanu-help-modal');
   const mt = document.getElementById('model-transform-toolbar');
   if (sc) sc.classList.remove('stage2-pushed-up');
@@ -61,6 +62,7 @@ function switchTo2D() {
   if (mp) mp.classList.remove('visible');
   if (ib) ib.style.display = 'none';
   if (pm) pm.style.display = 'none';
+  if (ak) ak.style.display = 'none';
   if (hm) hm.style.display = 'none';
   if (mt) mt.style.display = 'none';
   if (sh) sh.style.display = 'flex';

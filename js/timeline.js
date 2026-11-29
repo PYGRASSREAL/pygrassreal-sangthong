@@ -14,10 +14,28 @@ let clip2PreloadStarted = false;
 function loadFrame(arr, clipFolder, idx, onReady) {
   if (arr[idx]) return arr[idx];
   const idxStr = String(idx).padStart(4, '0');
+  const frameUrl = `assets/scroll_webp/${clipFolder}/frame_${idxStr}.webp`;
   const img = new Image();
   img.decoding = 'async';
-  if (onReady) img.onload = onReady;
-  img.src = `assets/scroll_webp/${clipFolder}/frame_${idxStr}.webp`;
+  let settled = false;
+  let retries = 0;
+  const finishOnce = () => {
+    if (settled) return;
+    settled = true;
+    if (onReady) onReady();
+  };
+  img.onload = finishOnce;
+  img.onerror = () => {
+    if (retries < 1) {
+      retries++;
+      setTimeout(() => {
+        img.src = `${frameUrl}?retry=${retries}`;
+      }, 250);
+    } else {
+      finishOnce();
+    }
+  };
+  img.src = frameUrl;
   arr[idx] = img;
   return img;
 }
@@ -51,17 +69,17 @@ function preloadClipBatched(arr, clipFolder, startIdx, batchSize, onAllDone) {
 function startClip2Preload() {
   if (clip2PreloadStarted) return;
   clip2PreloadStarted = true;
-  preloadClipBatched(clip2Frames, 'clip_02', 0, 10, () => {
+  preloadClipBatched(clip2Frames, 'clip_02', 0, 6, () => {
     const loop2 = new Image();
     loop2.decoding = 'async';
     loop2.src = 'assets/loops/loop_stage_2.webp?v=20261121_67';
   });
 }
 
-// โหลดเฟรม 0 ทันที แล้วค่อยทยอยโหลด Clip 1 ทีละ 12 เฟรม จากนั้นจึงโหลด Clip 2 และ Loop 1
+// โหลดเฟรม 0 ทันที แล้วค่อยทยอยโหลด Clip 1 ทีละ 6 เฟรม จากนั้นจึงโหลด Clip 2 และ Loop 1
 loadFrame(clip1Frames, 'clip_01', 0, () => {
   drawFirstFrame();
-  preloadClipBatched(clip1Frames, 'clip_01', 1, 12, () => {
+  preloadClipBatched(clip1Frames, 'clip_01', 1, 6, () => {
     const loop1 = new Image();
     loop1.decoding = 'async';
     loop1.src = 'assets/loops/loop_stage_1.webp?v=20261121_67';

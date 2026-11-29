@@ -29,6 +29,17 @@
     ).trim();
   };
 
+  function updateKeyButtonBadge() {
+    const btn = document.getElementById('matchanu-key-btn');
+    if (!btn) return;
+    const hasKey = Boolean(window.getSangThongUnifiedFalKey());
+    btn.classList.toggle('has-key', hasKey);
+    const labelEl = btn.querySelector('.key-label');
+    if (labelEl) {
+      labelEl.textContent = hasKey ? 'Key ✓' : 'Key';
+    }
+  }
+
   window.setSangThongApiKey = function (apiKey) {
     const clean = String(apiKey || '').trim();
     if (clean) {
@@ -36,6 +47,7 @@
     } else {
       localStorage.removeItem('fal_api_key');
     }
+    updateKeyButtonBadge();
     return Boolean(clean);
   };
 
@@ -44,12 +56,159 @@
     localStorage.removeItem('pygrass_personal_api_key');
     localStorage.removeItem('myna_chat_api_key');
     localStorage.removeItem('gemini_api_key');
+    updateKeyButtonBadge();
   };
 
-  // No-op modal compatibility stubs (API settings intentionally hidden from GUI)
-  window.openMatchanuApiKeyModal = function () {};
-  window.closeMatchanuApiKeyModal = function () {};
+  window.openMatchanuApiKeyModal = function () {
+    if (!window.is3DActive) return;
+    const modal = document.getElementById('matchanu-apikey-modal');
+    if (!modal) return;
+    const keyIn = document.getElementById('input-fal-api-key');
+    if (keyIn) keyIn.value = window.getSangThongUnifiedFalKey() || '';
+    modal.style.display = 'flex';
+  };
+
+  window.closeMatchanuApiKeyModal = function () {
+    const modal = document.getElementById('matchanu-apikey-modal');
+    if (modal) modal.style.display = 'none';
+  };
+
+  window.saveMatchanuApiKeysFromModal = function () {
+    const keyIn = document.getElementById('input-fal-api-key');
+    const val = (keyIn ? keyIn.value : '').trim();
+    if (val) {
+      localStorage.setItem('fal_api_key', val);
+    } else {
+      window.clearSangThongApiKey();
+    }
+    updateKeyButtonBadge();
+    window.closeMatchanuApiKeyModal();
+    if (typeof showCharFloatingBubble === 'function') {
+      showCharFloatingBubble(val ? '🔑 Studio Key saved (Cloud 2D + 3D ready)!' : '🧹 Studio Key cleared (local mode)');
+    }
+  };
+
+  window.clearMatchanuApiKeysFromModal = function () {
+    const keyIn = document.getElementById('input-fal-api-key');
+    const fileIn = document.getElementById('input-apikey-txt-file');
+    const statusEl = document.getElementById('apikey-txt-status');
+    if (keyIn) keyIn.value = '';
+    if (fileIn) fileIn.value = '';
+    if (statusEl) {
+      statusEl.textContent = 'Optional quick import from text file';
+      statusEl.classList.remove('ok');
+    }
+    window.clearSangThongApiKey();
+    if (typeof showCharFloatingBubble === 'function') {
+      showCharFloatingBubble('🧹 Studio Key cleared from browser storage');
+    }
+  };
+
+  function parseSingleKeyFromTxt(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#') || line.startsWith('//')) continue;
+      const kv = line.match(/^([A-Za-z0-9_.\-]+)\s*[:=]\s*(.+)$/);
+      if (kv) {
+        const k = kv[1].trim().toUpperCase();
+        const v = kv[2].trim().replace(/^["']|["']$/g, '').trim();
+        if (!v) continue;
+        if (k === 'FAL_API_KEY' || k === 'FAL_KEY' || k === 'STUDIO_API_KEY' || k === 'STUDIO_KEY' || k === 'API_KEY') {
+          return v;
+        }
+        continue;
+      }
+      if (/^[0-9a-f-]{12,}:[0-9a-f]{16,}$/i.test(line) || /^(fal_|key_|AIza|pgr_)/i.test(line)) {
+        return line;
+      }
+    }
+    return '';
+  }
+
+  function loadSingleKeyFromTxtFile(file) {
+    if (!file) return;
+    const statusEl = document.getElementById('apikey-txt-status');
+    if (file.size > 512 * 1024) {
+      if (statusEl) {
+        statusEl.textContent = '⚠️ File too large (use a .txt file under 512 KB)';
+        statusEl.classList.remove('ok');
+      }
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') return;
+      const extracted = parseSingleKeyFromTxt(reader.result);
+      const keyIn = document.getElementById('input-fal-api-key');
+      if (extracted) {
+        if (keyIn) keyIn.value = extracted;
+        window.setSangThongApiKey(extracted);
+        if (statusEl) {
+          statusEl.textContent = `✅ Loaded key from "${file.name}"`;
+          statusEl.classList.add('ok');
+        }
+        if (typeof showCharFloatingBubble === 'function') {
+          showCharFloatingBubble(`📄 Studio Key imported from ${file.name}!`);
+        }
+      } else if (statusEl) {
+        statusEl.textContent = `⚠️ No valid key found in "${file.name}"`;
+        statusEl.classList.remove('ok');
+      }
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  window.onApiTxtInputChange = function (e) {
+    const file = e && e.target && e.target.files && e.target.files[0];
+    if (file) loadSingleKeyFromTxtFile(file);
+  };
+
+  window.onApiTxtDragOver = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const zone = document.getElementById('apikey-txt-dropzone');
+    if (zone) zone.classList.add('drag-over');
+  };
+
+  window.onApiTxtDragLeave = function () {
+    const zone = document.getElementById('apikey-txt-dropzone');
+    if (zone) zone.classList.remove('drag-over');
+  };
+
+  window.onApiTxtDrop = function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    window.onApiTxtDragLeave();
+    const file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) loadSingleKeyFromTxtFile(file);
+  };
+
+  window.downloadSampleApiTxtTemplate = function () {
+    const template = [
+      '# PyGrassReal SangThong - Unified fal.ai API Key',
+      '# Get your API Key from: https://fal.ai/dashboard/keys',
+      '# Paste 1 fal.ai key below (powers both 2D Concept Art FLUX.2 Pro & 3D Idol),',
+      '# then drag/attach this file into the Key modal.',
+      '# (sangthong-api.txt is excluded in .gitignore and firebase.json)',
+      '',
+      'FAL_API_KEY=',
+      ''
+    ].join('\n');
+
+    const blob = new Blob([template], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sangthong-api.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   window.promptSetMatchanuApiKeys = window.openMatchanuApiKeyModal;
+  updateKeyButtonBadge();
 
   window.openMatchanuHelpModal = function () {
     if (!window.is3DActive) return;
