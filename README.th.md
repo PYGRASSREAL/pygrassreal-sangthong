@@ -2,6 +2,8 @@
 ### On-Device Hybrid Spatial AI for 3D Generation & Instant Web Hydration
 > **Built with Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
 
+🌐 **ลิงก์ใช้งานจริง (Firebase Hosting):** https://pygrassreal-sangthong.web.app
+
 ---
 
 ## 🌟 คอนเซปต์หลัก: "เงาะถอดรูป" สู่สถาปัตยกรรม Hybrid AI 3D ยุคใหม่
@@ -57,7 +59,7 @@
 
 1. **Real Hybrid Architecture (`Firebase AI Logic SDK` + `App Check`):** ใช้ **Firebase AI Logic** (`InferenceMode.PREFER_ON_DEVICE` + `GoogleAIBackend`) ร่วมกับ **Firebase App Check** สลับการทำงานอัตโนมัติระหว่าง:
    - **Local Edge (On-Device Gemini Nano):** ประมวลผลคำสั่งและสนทนาบนเครื่อง Chrome โดยตรงพร้อมแสดง Badge สถานะ `⚡ On-Device` บนหน้าจอ
-   - **Cloud Fallback (Firebase AI Logic + Slot E):** สลับขึ้น Cloud Gemini 2.5 Flash ผ่าน Firebase AI Logic SDK พร้อม App Check และเชื่อมต่อ Cloudflare Workers / R2 + `fal.ai` Idol สำหรับปั้นโมเดล 3D จากภาพ 2D พร้อมแสดง Badge `☁️ Cloud` ชัดเจน
+   - **Cloud Fallback (Firebase AI Logic + Slot E):** สลับขึ้น Cloud Gemini (`gemini-3.8-flash` / `gemini-3.5-flash-lite`) ผ่าน Firebase AI Logic SDK พร้อม App Check และเชื่อมต่อ Cloudflare Workers / R2 + `fal.ai` Idol สำหรับปั้นโมเดล 3D จากภาพ 2D พร้อมแสดง Badge `☁️ Cloud` ชัดเจน
 2. **แก้ปัญหาแบนด์วิดท์โลก 3D:** จากเดิมโมเดล 3D คุณภาพสูงต้องโหลด 30–80 MB ย่อเหลือ **Dehydrated Seed ไม่เกิน 10 MB**
 3. **อัตลักษณ์ทางวัฒนธรรมระดับสากล (Cultural Heritage + High-Tech):** การผสมผสานเสน่ห์ของวรรณคดีไทยเข้ากับเทคโนโลยีล้ำสมัยที่สุดของ Google
 
@@ -105,8 +107,9 @@
   2. ลากการ์ดภาพที่ได้ไปวางบนปุ่มสีทอง **`Summon on Sand (Press E)`** หรือวางลงบนหาดทราย 3D โดยตรง (หรือเปิด **`🖼️ Images Vault`** เพื่อดู/ถ่าย Snapshot 3D แล้วกด `⚡ 3D (E)`)
   3. ระบบจะปั้นภาพเป็นโมเดล 3D ผ่าน `fal.ai` Idol (หากไม่ใส่ API Key จะสังเคราะห์ **Pixel-3DGS 3D Relief** ในเครื่องให้อัตโนมัติทันที)
 
-### 4. ตั้งค่า API Key (ไม่บังคับ — มีโหมดออฟไลน์อัตโนมัติ)
-- คลิกปุ่ม **`🔑 API`** มุมขวาบนของ Studio Panel เพื่อใส่ Key ในเบราว์เซอร์ (`localStorage`) หรือลากไฟล์ `sangthong-api.txt` มาวางได้เลย (รองรับ `AI_CHAT_API_KEY`, `FAL_API_KEY`, `NANO_BANANA_API_KEY`) — หากไม่ใส่ Key ทุกฟีเจอร์ยังคงเล่นได้ครบในโหมด **Offline Fallback**
+### 4. ตั้งค่าคีย์เสริม (ไม่บังคับ — ระบบแชท AI ใช้งานได้ทันทีโดยไม่ต้องใส่ Key)
+- **ระบบแชทนกขุนทอง AI พร้อมใช้งานทันที** ผ่าน Chrome On-Device Gemini Nano + Firebase AI Logic (ป้องกันด้วย App Check)
+- คลิกปุ่ม **`🔑 API`** มุมขวาบนของ Studio Panel เฉพาะกรณีต้องการใส่ Key เสริมสำหรับปั้น 3D (`FAL_API_KEY`) หรือเจนภาพ 2D (`NANO_BANANA_API_KEY`) ลงใน `localStorage` (หรือลากไฟล์ `sangthong-api.txt` มาวาง) — หากไม่ใส่ Key ทุกฟีเจอร์ยังคงเล่นได้ครบในโหมด **Local / Offline Fallback**
 
 ---
 

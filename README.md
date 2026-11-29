@@ -2,6 +2,8 @@
 ### On-Device Hybrid Spatial AI for 3D Generation & Instant Web Hydration
 > **Built with Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
 
+🌐 **Live Demo (Firebase Hosting):** https://pygrassreal-sangthong.web.app
+
 [อ่านภาษาไทย](README.th.md)
 
 ---
@@ -59,7 +61,7 @@
 
 1. **Real Hybrid Architecture (`Firebase AI Logic SDK` + `App Check`):** The app uses **Firebase AI Logic** (`InferenceMode.PREFER_ON_DEVICE` + `GoogleAIBackend`) with **Firebase App Check** to switch automatically between the two paths below.
    - **Local Edge (On-Device Gemini Nano):** Chrome processes prompts and conversations directly on the device and displays the `⚡ On-Device` status badge.
-   - **Cloud Fallback (Firebase AI Logic + Slot E):** The app falls back to cloud Gemini 2.5 Flash through the Firebase AI Logic SDK with App Check. It connects to Cloudflare Workers / R2 and `fal.ai` Idol to sculpt 3D models from 2D images and displays the `☁️ Cloud` badge.
+   - **Cloud Fallback (Firebase AI Logic + Slot E):** The app falls back to cloud Gemini (`gemini-3.8-flash` / `gemini-3.5-flash-lite`) through the Firebase AI Logic SDK protected by App Check. It connects to Cloudflare Workers / R2 and `fal.ai` Idol to sculpt 3D models from 2D images and displays the `☁️ Cloud` badge.
 2. **Addressing 3D Bandwidth Constraints:** High-quality 3D models that previously required a 30–80 MB download are reduced to a **Dehydrated Seed of 10 MB or less**.
 3. **Cultural Heritage + High-Tech:** The project brings the charm of Thai literature to an international audience through Google's latest technology.
 
@@ -107,8 +109,9 @@
   2. Drag the resulting image card onto the gold **`Summon on Sand (Press E)`** button or directly onto the 3D beach. You can also open **`🖼️ Images Vault`** to view or capture a 3D snapshot and click `⚡ 3D (E)`.
   3. The app sculpts the image into a 3D model with `fal.ai` Idol. Without an API key, it immediately creates a local **Pixel-3DGS 3D Relief**.
 
-### 4. Configure API Keys (Optional, with Automatic Offline Fallback)
-- Click **`🔑 API`** at the top right of the Studio Panel to enter keys in the browser (`localStorage`), or drag in a `sangthong-api.txt` file. Supported keys are `AI_CHAT_API_KEY`, `FAL_API_KEY`, and `NANO_BANANA_API_KEY`. With no keys, all features remain playable in **Offline Fallback** mode.
+### 4. Optional Studio Keys (Myna AI Chat Works Built-in Without Keys)
+- **Myna Bird AI Chat works automatically** via Chrome On-Device Gemini Nano + Firebase AI Logic (protected by App Check).
+- Optionally click **`🔑 API`** at the top right of the Studio Panel to add `FAL_API_KEY` (cloud 3D sculpting) or `NANO_BANANA_API_KEY` (2D concept art) in `localStorage`, or drag in a `sangthong-api.txt` file. With no keys, all features still run cleanly in **Local / Offline Fallback** mode.
 
 ---
 
