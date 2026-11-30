@@ -580,9 +580,14 @@ function setVirtualKey(key, isDown) {
   }
 }
 
+let wasFollowBeforeFocus = false;
+
 // สลับโหมดกล้อง: Follow Cam (เกาะหลังตัวละคร) <-> Orbit 360° (หมุนอิสระรอบตัวละคร)
 function toggleCameraMode() {
   isFollowCam = !isFollowCam;
+  if (!isFollowCam) {
+    wasFollowBeforeFocus = false;
+  }
   const btn = document.getElementById('btn-cam-mode');
   const text = document.getElementById('cam-mode-text');
   if (btn && text) {
@@ -593,6 +598,43 @@ function toggleCameraMode() {
     controls.target.set(charPos.x, charPos.y + 0.9, charPos.z);
   }
 }
+
+// โฟกัสกล้องไปที่โมเดลที่คลิกเลือกในคลัง 3D Bag ทันที (สลับเข้าโหมด Orbit เพื่อไม่ให้กล้องเด้งกลับตัวละคร)
+window.focusCameraOnPosition = function (x, y, z) {
+  if (isFollowCam) {
+    toggleCameraMode();
+    wasFollowBeforeFocus = true;
+  }
+  if (typeof controls !== 'undefined' && controls && typeof camera !== 'undefined' && camera) {
+    const ty = y + 0.85;
+    const offset = camera.position.clone().sub(controls.target);
+    const len = offset.length();
+    if (len < 3.5 || len > 9.0) {
+      offset.set(0, 2.2, 5.2);
+    }
+    controls.target.set(x, ty, z);
+    camera.position.set(x + offset.x, Math.max(y + 1.2, ty + offset.y), z + offset.z);
+    controls.update();
+  }
+};
+
+// คืนกล้องกลับสู่โหมด Follow ที่ตัวละคร เมื่อยกเลิกการเลือกหรือปิดหน้าต่าง Bag
+window.returnCameraToCharacterFollow = function () {
+  if (!wasFollowBeforeFocus || isFollowCam) return;
+  wasFollowBeforeFocus = false;
+  toggleCameraMode();
+  if (typeof controls !== 'undefined' && controls && typeof camera !== 'undefined' && camera && typeof charPos !== 'undefined') {
+    const ty = charPos.y + 0.9;
+    const offset = camera.position.clone().sub(controls.target);
+    const len = offset.length();
+    if (len < 3.0 || len > 9.0) {
+      offset.set(0, 2.2, 5.2);
+    }
+    controls.target.set(charPos.x, ty, charPos.z);
+    camera.position.set(charPos.x + offset.x, Math.max(charPos.y + 1.0, ty + offset.y), charPos.z + offset.z);
+    controls.update();
+  }
+};
 
 // Keyboard Input Event Listeners (รองรับทั้ง KeyW, W เล็ก/ใหญ่, ภาษาไทย ไ/ฟ/ห/ก, ลูกศร)
 function handleKeyEvent(e, isDown) {
@@ -870,7 +912,7 @@ if (typeof THREE.GLTFLoader !== 'undefined') {
     try {
       const bbox = new THREE.Box3().setFromObject(dancerModel);
       if (isFinite(bbox.min.y) && !isNaN(bbox.min.y)) dSafeBottomY = bbox.min.y;
-    } catch (e) {}
+    } catch (e) { }
     dancerModel.position.y = -dSafeBottomY;
 
     charGroup.add(dancerModel);
@@ -893,6 +935,22 @@ const followStep = new THREE.Vector3();
 // รองรับการสไลด์ตามแนวผิวโขดหิน ผนังถ้ำ ลำต้นมะพร้าว และขอบหาดทราย ไม่ติดขัด ไม่กระตุก
 // พร้อมรองรับแท่น 3 มิติ (3D Steppable Platforms) เช่น กองไฟ และแท่นหอยสังข์ ให้สามารถก้าวและกระโดดเหยียบได้จริง
 // =============================================================================
+function worldToShapeLocal(px, pz, col) {
+  const sc = col.scale || 1;
+  const ry = col.rotY || 0;
+  const cosR = Math.cos(ry);
+  const sinR = Math.sin(ry);
+  const wx = px - col.x;
+  const wz = pz - col.z;
+  return {
+    lx: (wx * cosR - wz * sinR) / sc,
+    lz: (wx * sinR + wz * cosR) / sc,
+    sc,
+    cosR,
+    sinR
+  };
+}
+
 function resolveCharacterCollision(targetX, targetZ, charRadius = 0.45, currentY = (typeof charPos !== 'undefined' ? charPos.y : -1.0)) {
   let px = targetX;
   let pz = targetZ;
@@ -904,6 +962,49 @@ function resolveCharacterCollision(targetX, targetZ, charRadius = 0.45, currentY
       let collided = false;
       for (let i = 0; i < colliders.length; i++) {
         const col = colliders[i];
+
+        // 1:1 Shape-conforming mesh footprint & height-aware collision (supports jumping onto .py3s surfaces)
+        if (col.shapePoints && col.shapePoints.length > 0) {
+          const xf = worldToShapeLocal(px, pz, col);
+          let lx = xf.lx;
+          let lz = xf.lz;
+          const localCharR = charRadius / xf.sc;
+          const colBaseY = col.baseY !== null ? col.baseY : -1.0;
+          const stepTol = col.stepHeight || 0.25;
+          let hitShape = false;
+
+          for (let p = 0; p < col.shapePoints.length; p++) {
+            const pt = col.shapePoints[p];
+            if (col.isPlatform && pt.maxY !== undefined) {
+              const cellSurfaceY = colBaseY + pt.maxY * xf.sc;
+              if (currentY >= cellSurfaceY - stepTol) {
+                continue;
+              }
+            }
+            const pdx = lx - pt.x;
+            const pdz = lz - pt.z;
+            const pMin = pt.r + localCharR;
+            const pDistSq = pdx * pdx + pdz * pdz;
+            if (pDistSq < pMin * pMin) {
+              hitShape = true;
+              collided = true;
+              const pDist = Math.sqrt(pDistSq);
+              if (pDist > 0.0001) {
+                const overlap = pMin - pDist;
+                lx += (pdx / pDist) * overlap;
+                lz += (pdz / pDist) * overlap;
+              } else {
+                lx += pMin;
+              }
+            }
+          }
+          if (hitShape) {
+            px = col.x + (lx * xf.cosR + lz * xf.sinR) * xf.sc;
+            pz = col.z + (-lx * xf.sinR + lz * xf.cosR) * xf.sc;
+          }
+          continue;
+        }
+
         const dx = px - col.x;
         const dz = pz - col.z;
         const minDist = col.r + charRadius;
@@ -1090,7 +1191,32 @@ function updateCharacterPhysics(delta) {
   if (colliders && colliders.length > 0) {
     for (let i = 0; i < colliders.length; i++) {
       const col = colliders[i];
-      if (col.isPlatform) {
+      if (!col.isPlatform) continue;
+
+      if (col.shapePoints && col.shapePoints.length > 0) {
+        const xf = worldToShapeLocal(charPos.x, charPos.z, col);
+        const colBaseY = col.baseY !== null ? col.baseY : -1.0;
+        const stepTol = col.stepHeight || 0.35;
+        const reachPad = 0.22 / xf.sc;
+
+        for (let p = 0; p < col.shapePoints.length; p++) {
+          const pt = col.shapePoints[p];
+          if (pt.maxY === undefined) continue;
+          const dx = xf.lx - pt.x;
+          const dz = xf.lz - pt.z;
+          const maxReach = pt.r + reachPad;
+          if (dx * dx + dz * dz <= maxReach * maxReach) {
+            const surfaceY = colBaseY + pt.maxY * xf.sc;
+            if (charPos.y >= surfaceY - stepTol && surfaceY > effectiveGroundY) {
+              effectiveGroundY = surfaceY;
+              activePlatform = col;
+            }
+          }
+        }
+        continue;
+      }
+
+      {
         const distToCenter = Math.hypot(charPos.x - col.x, charPos.z - col.z);
         if (distToCenter <= col.r + 0.18) {
           const surfaceY = typeof col.getHeightAt === 'function'

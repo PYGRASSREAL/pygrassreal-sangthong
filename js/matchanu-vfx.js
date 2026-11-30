@@ -50,6 +50,108 @@
     return localFlowerTexture;
   }
 
+  function createPlacementLights() {
+    const group = new THREE.Group();
+    const elapsed = { value: 0 };
+    const vertexShader = `
+      varying vec2 lightUv;
+      void main() {
+        lightUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `;
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.ShaderMaterial({
+      uniforms: { elapsed },
+      vertexShader,
+      fragmentShader: `
+        varying vec2 lightUv;
+        uniform float elapsed;
+        void main() {
+          float radius = length(lightUv - 0.5) * 2.0;
+          float inner = exp(-pow(abs(radius - 0.45) * 36.0, 2.0));
+          float outer = exp(-pow(abs(radius - 0.78) * 48.0, 2.0));
+          float phase = fract(elapsed * 0.65);
+          float wave = exp(-pow(abs(radius - mix(0.12, 0.99, phase)) * 24.0, 2.0)) * sin(phase * 3.14159);
+          float glow = (1.0 - smoothstep(0.0, 0.92, radius)) * (0.27 + 0.07 * sin(elapsed * 3.0));
+          float core = 1.0 - smoothstep(0.0, 0.12, radius);
+          vec3 color = mix(vec3(0.98, 0.52, 0.04), vec3(1.0, 0.95, 0.66), max(core, wave));
+          gl_FragColor = vec4(color, clamp(glow + inner * 0.69 + outer * 0.9 + wave * 0.74 + core, 0.0, 1.0));
+        }
+      `,
+      transparent: true,
+      depthWrite: false
+    }));
+    ground.rotation.x = -Math.PI / 2;
+    group.add(ground);
+
+    const beamGeometry = new THREE.PlaneGeometry(1.15, 2.7);
+    const beamMaterial = new THREE.ShaderMaterial({
+      uniforms: { elapsed },
+      vertexShader,
+      fragmentShader: `
+        varying vec2 lightUv;
+        uniform float elapsed;
+        void main() {
+          float height = lightUv.y;
+          float width = mix(0.92, 0.34, height);
+          float edge = abs(lightUv.x * 2.0 - 1.0) / width;
+          float falloff = (1.0 - smoothstep(0.0, 1.0, edge)) * (1.0 - smoothstep(0.12, 1.0, height));
+          float streak = pow(0.5 + 0.5 * cos(height * 19.0 - elapsed * 5.0), 5.0);
+          vec3 color = mix(vec3(1.0, 0.59, 0.14), vec3(0.65, 0.9, 1.0), height);
+          gl_FragColor = vec4(color, falloff * (0.38 + streak * 0.28));
+        }
+      `,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    for (const angle of [0, Math.PI / 2]) {
+      const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+      beam.position.y = 1.35;
+      beam.rotation.y = angle;
+      group.add(beam);
+    }
+
+    const sparkCount = 34;
+    const positions = new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3);
+    positions.setUsage(THREE.DynamicDrawUsage);
+    const colors = new THREE.BufferAttribute(new Float32Array(sparkCount * 3), 3);
+    const gold = new THREE.Color(0xffcb57);
+    const cyan = new THREE.Color(0xa5f3fc);
+    for (let i = 0; i < sparkCount; i++) {
+      (i % 5 === 0 ? cyan : gold).toArray(colors.array, i * 3);
+    }
+    const sparkGeometry = new THREE.BufferGeometry();
+    sparkGeometry.setAttribute('position', positions);
+    sparkGeometry.setAttribute('color', colors);
+    const sparks = new THREE.Points(sparkGeometry, new THREE.PointsMaterial({
+      map: getSummonSparkTexture(),
+      size: 0.14,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.88,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    sparks.frustumCulled = false;
+    group.add(sparks);
+
+    function update(delta) {
+      elapsed.value += delta;
+      for (let i = 0; i < sparkCount; i++) {
+        const height = (i / sparkCount + elapsed.value * (0.30 + (i % 4) * 0.06)) % 1;
+        const angle = i * 2.4 + elapsed.value * 2.1 + height * 2.8;
+        const radius = 0.2 + (1 - height) * (0.28 + (i % 7) * 0.17);
+        positions.setXYZ(i, Math.cos(angle) * radius, 0.06 + height * 2.5, Math.sin(angle) * radius);
+      }
+      positions.needsUpdate = true;
+    }
+
+    update(0);
+    return { group, update };
+  }
+
   /**
    * Builds the golden altar ring and flower-light vortex particles for a summoned model.
    */
@@ -67,6 +169,7 @@
     const innerRing = new THREE.Mesh(innerRingGeo, innerRingMat);
     innerRing.rotation.x = -Math.PI / 2;
     circleGroup.add(innerRing);
+    circleGroup.userData.innerRing = innerRing;
 
     const targetWarpGroup = itemWarpGroup || new THREE.Group();
     circleGroup.add(targetWarpGroup);
@@ -260,11 +363,11 @@
   }
 
   /**
-   * Briefly pulses a cyan ring beneath a selected 3D model.
+   * Pulses a cyan locator ring and light beacon above a selected 3D model so it is easy to spot.
    */
   function highlightItemIn3D(item) {
     if (!item || !item.group) return;
-    const ringGeo = new THREE.RingGeometry(1.2, 1.45, 32);
+    const ringGeo = new THREE.RingGeometry(1.2, 1.5, 36);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       side: THREE.DoubleSide,
@@ -273,19 +376,39 @@
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.04;
+    ring.position.y = 0.05;
+    ring.renderOrder = 28;
     item.group.add(ring);
+
+    const beamGeo = new THREE.CylinderGeometry(0.16, 0.45, 4.8, 16, 1, true);
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.y = 2.4;
+    beam.renderOrder = 28;
+    item.group.add(beam);
 
     let elapsed = 0;
     const fadeInterval = setInterval(() => {
       elapsed += 0.05;
-      ringMat.opacity = Math.max(0, 0.95 - (elapsed / 1.2));
-      ring.scale.multiplyScalar(1.015);
-      if (elapsed >= 1.2) {
+      const t = Math.min(1, elapsed / 1.4);
+      ringMat.opacity = Math.max(0, 0.95 * (1 - t));
+      beamMat.opacity = Math.max(0, 0.48 * (1 - t));
+      ring.scale.multiplyScalar(1.018);
+      if (elapsed >= 1.4) {
         clearInterval(fadeInterval);
         item.group.remove(ring);
+        item.group.remove(beam);
         ringGeo.dispose();
         ringMat.dispose();
+        beamGeo.dispose();
+        beamMat.dispose();
       }
     }, 50);
   }
@@ -336,6 +459,7 @@
       const s = 0.05 + 0.95 * (1 - Math.pow(1 - prog, 3));
       if (item.splats) item.splats.scale.set(s, s, s);
       if (item.solid) item.solid.scale.set(s, s, s);
+      if (item.collisionMesh) item.collisionMesh.scale.set(s, s, s);
       if (item.seed) item.seed.scale.set(s, s, s);
 
       if (item.lightPillar) item.lightPillar.material.opacity = 0.30;
@@ -348,6 +472,7 @@
     } else if (item.summonTime < 1.55) {
       if (item.splats) item.splats.scale.set(1, 1, 1);
       if (item.solid) item.solid.scale.set(1, 1, 1);
+      if (item.collisionMesh) item.collisionMesh.scale.set(1, 1, 1);
       if (item.seed) item.seed.scale.set(1, 1, 1);
 
       const fadeProg = (item.summonTime - 0.35) / 1.20;
@@ -368,6 +493,9 @@
         const sw = 4.5 + fadeProg * 8;
         item.shockwave.scale.set(sw, sw, 1);
       }
+      if (item.altar && item.altar.userData && item.altar.userData.innerRing) {
+        item.altar.userData.innerRing.material.opacity = alpha * 0.65;
+      }
       if (wData && wData.flowerPoints) {
         wData.flowerPoints.material.opacity = alpha * 0.96;
       }
@@ -377,15 +505,20 @@
     } else {
       if (item.splats) item.splats.scale.set(1, 1, 1);
       if (item.solid) item.solid.scale.set(1, 1, 1);
+      if (item.collisionMesh) item.collisionMesh.scale.set(1, 1, 1);
       if (item.seed) item.seed.scale.set(1, 1, 1);
 
-      [item.lightPillar, item.flashGlow, item.shockwave, wData && wData.flowerPoints, wData && wData.sparkPoints]
+      const altarRing = (item.altar && item.altar.userData) ? item.altar.userData.innerRing : null;
+      [item.lightPillar, item.flashGlow, item.shockwave, altarRing, wData && wData.flowerPoints, wData && wData.sparkPoints]
         .forEach((node) => {
           if (node) {
             if (node.material) node.material.opacity = 0;
             node.visible = false;
           }
         });
+      if (item.altar) {
+        item.altar.visible = false;
+      }
       if (item.warpGroup) {
         item.warpGroup.visible = false;
       }
@@ -399,6 +532,7 @@
   }
 
   window.MatchanuVfx = {
+    createPlacementLights,
     createSummoningCircleFor,
     createDisappearBurst,
     highlightItemIn3D,

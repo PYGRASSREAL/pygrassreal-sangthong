@@ -7,7 +7,7 @@
 (function () {
   // Shared State across matchanu-conjurer, matchanu-transform-bag-ui, matchanu-slot-e-api
   const state = (window.MatchanuState = {
-    currentModelType: 'conch', // 'conch', 'matchanu', 'lotus', 'crystal'
+    currentModelType: 'bench', // 'bench', 'lotus_bowl', 'carriage', 'lotus_stele'
     currentDisplayMode: 'splat', // 'splat', 'print', 'seed'
     placedItemsList: [],
     selectedItemIds: new Set(),
@@ -50,6 +50,11 @@
   const groundRaycaster = new THREE.Raycaster();
   const mouseCoords = new THREE.Vector2();
   const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1.0);
+  const pendingPlacementLights = window.MatchanuVfx.createPlacementLights();
+  const pendingPlacementMarker = pendingPlacementLights.group;
+  pendingPlacementMarker.name = 'pendingPlacementMarker';
+  pendingPlacementMarker.visible = false;
+  scene.add(pendingPlacementMarker);
 
   // Master Conjurer Container
   const conjurerMasterGroup = new THREE.Group();
@@ -153,23 +158,13 @@
       opacity: 0.42
     });
 
-    if (currentModelType === 'conch') {
-      const g = new THREE.Mesh(new THREE.TorusKnotGeometry(0.72, 0.25, 48, 12, 2, 5), ghostMat);
-      g.position.y = 1.1;
-      placementGhostMesh.add(g);
-    } else if (currentModelType === 'matchanu') {
-      const g = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.8, 0.55), ghostMat);
-      g.position.y = 0.9;
-      placementGhostMesh.add(g);
-    } else if (currentModelType === 'lotus') {
-      const g = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.6, 8), ghostMat);
-      g.position.y = 0.8;
-      placementGhostMesh.add(g);
-    } else if (currentModelType === 'crystal') {
-      const g = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 0), ghostMat);
-      g.position.y = 1.2;
-      placementGhostMesh.add(g);
-    }
+    const cfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+      ? window.MatchanuPresets.resolveConfig(currentModelType)
+      : { boxSize: [1.4, 1.8, 1.4] };
+    const [bw, bh, bd] = cfg.boxSize || [1.4, 1.8, 1.4];
+    const g = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), ghostMat);
+    g.position.y = bh * 0.5;
+    placementGhostMesh.add(g);
   }
 
   // เรียกสร้าง Placement Cursor ทันที
@@ -192,7 +187,18 @@
     };
   }
 
-  function registerSummonedMeshBundle({ modelType, name, icon, meshBundle, customX = null, customZ = null }) {
+  function showPendingPlacement(customX, customZ) {
+    const coords = resolveSpawnCoords(customX, customZ);
+    pendingPlacementMarker.position.set(coords.x, coords.y + 0.02, coords.z);
+    pendingPlacementMarker.visible = true;
+    return coords;
+  }
+
+  function hidePendingPlacement() {
+    pendingPlacementMarker.visible = false;
+  }
+
+  function registerSummonedMeshBundle({ modelType, name, icon, thumbnailUrl = null, meshBundle, customX = null, customZ = null, py3sConfig = null }) {
     const coords = resolveSpawnCoords(customX, customZ);
     const spawnX = coords.x;
     const spawnY = coords.y;
@@ -201,7 +207,7 @@
     const itemId = 'item_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
     const itemGroup = new THREE.Group();
     itemGroup.name = itemId;
-    itemGroup.userData = { itemId: itemId, modelType: modelType };
+    itemGroup.userData = { itemId: itemId, modelType: modelType, py3sConfig: py3sConfig || null };
     itemGroup.position.set(spawnX, spawnY, spawnZ);
     conjurerMasterGroup.add(itemGroup);
 
@@ -211,6 +217,7 @@
 
     const splatMesh = meshBundle.splats;
     const solidMesh = meshBundle.solid;
+    const collisionMesh = meshBundle.collisionMesh;
     const seedMesh = meshBundle.seed;
 
     splatMesh.scale.set(0.05, 0.05, 0.05);
@@ -220,19 +227,29 @@
     itemGroup.add(splatMesh);
     itemGroup.add(solidMesh);
     itemGroup.add(seedMesh);
+    if (collisionMesh) {
+      collisionMesh.scale.copy(solidMesh.scale);
+      itemGroup.add(collisionMesh);
+    }
 
-    if (currentDisplayMode === 'splat') {
-      splatMesh.visible = true;
-      solidMesh.visible = false;
-      seedMesh.visible = false;
-    } else if (currentDisplayMode === 'print') {
-      splatMesh.visible = false;
-      solidMesh.visible = true;
-      seedMesh.visible = false;
-    } else if (currentDisplayMode === 'seed') {
-      splatMesh.visible = false;
-      solidMesh.visible = false;
-      seedMesh.visible = true;
+    // Register 3D World Physics Collider so Prince Sang cannot walk through summoned models
+    const cfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+      ? window.MatchanuPresets.resolveConfig(modelType)
+      : { boxSize: [1.4, 1.8, 1.4] };
+    const [bw, bh, bd] = meshBundle.boxSize || cfg.boxSize || [1.4, 1.8, 1.4];
+    const baseColliderRadius = Math.max(bw, bd) * 0.42;
+    const worldCollider = (typeof registerWorldCollider === 'function' && (modelType !== 'idol' || collisionMesh))
+      ? registerWorldCollider(spawnX, spawnZ, baseColliderRadius, modelType === 'idol' ? 'idol' : (cfg.id || modelType), {
+          isPlatform: true,
+          baseY: spawnY,
+          topY: spawnY + bh,
+          stepHeight: 0.35
+        })
+      : null;
+    if (worldCollider && collisionMesh && collisionMesh.userData && collisionMesh.userData.shapeFootprint) {
+      worldCollider.shapePoints = collisionMesh.userData.shapeFootprint;
+    } else if (worldCollider && solidMesh.userData && solidMesh.userData.shapeFootprint) {
+      worldCollider.shapePoints = solidMesh.userData.shapeFootprint;
     }
 
     const itemRecord = {
@@ -240,20 +257,40 @@
       type: modelType,
       name: name || '3D Model',
       icon: icon || '📦',
+      thumbnailUrl: thumbnailUrl || (cfg && cfg.thumbnailUrl) || null,
       group: itemGroup,
       splats: splatMesh,
       solid: solidMesh,
+      collisionMesh,
+      exportBlob: meshBundle.exportBlob,
       seed: seedMesh,
       altar: itemCircle,
       warpGroup: itemWarpGroup,
       lightPillar: itemWarpGroup.userData.pillarMesh,
       flashGlow: itemWarpGroup.userData.glowMesh,
       shockwave: itemWarpGroup.userData.swMesh,
+      collider: worldCollider,
+      baseColliderRadius,
+      baseBoxHeight: bh,
       summonTime: 0,
       isSummoning: true,
+      py3sConfig: py3sConfig || null,
       pos: { x: spawnX, y: spawnY, z: spawnZ },
       timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
     };
+
+    solidMesh.userData.onLoaded = () => {
+      if (worldCollider && solidMesh.userData.shapeFootprint && solidMesh.userData.shapeFootprint.length > 0) {
+        worldCollider.shapePoints = solidMesh.userData.shapeFootprint;
+      }
+      applyWireframeStateToItem(itemRecord, isPresetWireframeOverlayActive);
+      updateItemDisplayMode(itemRecord);
+    };
+    if (worldCollider && solidMesh.userData.shapeFootprint && solidMesh.userData.shapeFootprint.length > 0) {
+      worldCollider.shapePoints = solidMesh.userData.shapeFootprint;
+    }
+    applyWireframeStateToItem(itemRecord, isPresetWireframeOverlayActive);
+    updateItemDisplayMode(itemRecord);
 
     placedItemsList.push(itemRecord);
     activeSummonGroup = itemGroup;
@@ -304,24 +341,14 @@
     }
 
     const meshBundle = window.MatchanuPresets.createByType(currentModelType);
-
-    const typeNames = {
-      conch: 'Golden Magic Conch 2.0',
-      matchanu: 'Matchanu Guardian Statue',
-      lotus: 'Koh Kaew Celestial Lotus',
-      crystal: 'Chindamani Magic Crystal'
-    };
-    const typeIcons = {
-      conch: '🐚',
-      matchanu: '🐒',
-      lotus: '🪷',
-      crystal: '💎'
-    };
+    const cfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+      ? window.MatchanuPresets.resolveConfig(currentModelType)
+      : null;
 
     registerSummonedMeshBundle({
-      modelType: currentModelType,
-      name: typeNames[currentModelType] || '3D Model',
-      icon: typeIcons[currentModelType] || '📦',
+      modelType: cfg ? cfg.id : currentModelType,
+      name: cfg ? cfg.name : '3D Model',
+      icon: cfg ? cfg.icon : '📦',
       meshBundle,
       customX,
       customZ
@@ -349,17 +376,25 @@
       window.deselectAllModels();
       updateGhostBlueprint();
 
+      const pendingIdol = window.__MatchanuPendingIdolDrop;
       if (btn) {
-        btn.innerHTML = '<span class="btn-sparkle">🎯</span><span>Click Sand to Place (E to Cancel)</span>';
+        btn.innerHTML = pendingIdol
+          ? '<span class="btn-sparkle">🎯</span><span>Click Sand to Configure .py3s (E Cancel)</span>'
+          : '<span class="btn-sparkle">🎯</span><span>Click Sand to Place (E to Cancel)</span>';
         btn.style.background = 'linear-gradient(135deg, #fef08a 0%, #f59e0b 50%, #b45309 100%)';
         btn.style.color = '#1a0f00';
         btn.style.boxShadow = '0 0 24px rgba(245, 158, 11, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.4)';
       }
 
       if (typeof showCharFloatingBubble === 'function') {
-        showCharFloatingBubble('🎯 Move your cursor onto the sand and click to summon!');
+        showCharFloatingBubble(
+          pendingIdol
+            ? '🎯 Click on the sand (or drag an image) to open the .py3s conversion settings!'
+            : '🎯 Move your cursor onto the sand and click to summon!'
+        );
       }
     } else {
+      window.__MatchanuPendingIdolDrop = null;
       if (btn) {
         btn.innerHTML = '<span class="btn-sparkle">🪄</span><span>Summon on Sand (Press E)</span>';
         btn.style.background = 'linear-gradient(135deg, #ffd700 0%, #f59e0b 50%, #d97706 100%)';
@@ -369,12 +404,30 @@
     }
   };
 
+  function completePlacementAt(x, z) {
+    const pendingIdol = window.__MatchanuPendingIdolDrop;
+    window.__MatchanuPendingIdolDrop = null;
+    window.togglePlacementMode(false);
+    if (pendingIdol && typeof window.openPy3sConfigModalForDrop === 'function') {
+      window.openPy3sConfigModalForDrop({
+        url: pendingIdol.url,
+        prompt: pendingIdol.prompt,
+        dropX: x,
+        dropZ: z
+      });
+      return;
+    }
+    window.summonMatchanuAtPlayer(currentModelType, x, z);
+  }
+
   function isTargetOverMatchanuUI(target) {
     return Boolean(target && target.closest && (
       target.closest('#model-transform-toolbar') ||
       target.closest('.matchanu-studio-panel') ||
       target.closest('#placed-items-modal') ||
       target.closest('#image-bag-modal') ||
+      target.closest('#image-preview-modal') ||
+      target.closest('#matchanu-py3s-config-modal') ||
       target.closest('#matchanu-apikey-modal') ||
       target.closest('#matchanu-help-modal') ||
       target.closest('.myna-chat-hud') ||
@@ -477,8 +530,7 @@
       if (isDraggingFromChip) {
         isDraggingFromChip = false;
         if (!window.MatchanuTransformUI.isTargetOverUI(e.target)) {
-          window.summonMatchanuAtPlayer(currentModelType, placementTargetPos.x, placementTargetPos.z);
-          window.togglePlacementMode(false);
+          completePlacementAt(placementTargetPos.x, placementTargetPos.z);
         }
       }
       return;
@@ -541,9 +593,7 @@
     const meshesToTest = [];
     placedItemsList.forEach(item => {
       item.group.updateMatrixWorld(true);
-      const activeObj = currentDisplayMode === 'splat'
-        ? item.splats
-        : (currentDisplayMode === 'print' ? item.solid : item.seed);
+      const activeObj = currentDisplayMode === 'seed' ? item.seed : (item.splats.visible ? item.splats : item.solid);
       if (activeObj && activeObj.visible) {
         activeObj.traverse(child => {
           if (child.isMesh || child.isPoints) {
@@ -623,8 +673,7 @@
     if (!isPlacementMode || e.shiftKey) return;
     if (e.button !== 0) return;
 
-    window.summonMatchanuAtPlayer(currentModelType, placementTargetPos.x, placementTargetPos.z);
-    window.togglePlacementMode(false);
+    completePlacementAt(placementTargetPos.x, placementTargetPos.z);
   }, true);
 
   // สลับโหมดการแสดงผล (3DGS ⇄ Solid 3MF ⇄ Seed) ให้มีผลกับทุกโมเดลในฉาก
@@ -635,29 +684,226 @@
     updateStudioUIButtons();
   };
 
-  function applyDisplayMode() {
-    placedItemsList.forEach(item => {
-      if (item.splats && item.solid && item.seed) {
-        if (currentDisplayMode === 'splat') {
-          item.splats.visible = true;
-          item.solid.visible = false;
-          item.seed.visible = false;
-        } else if (currentDisplayMode === 'print') {
-          item.splats.visible = false;
-          item.solid.visible = true;
-          item.seed.visible = false;
-        } else if (currentDisplayMode === 'seed') {
-          item.splats.visible = false;
-          item.solid.visible = false;
-          item.seed.visible = true;
+  let isPresetWireframeOverlayActive = false;
+
+  function applyWireframeStateToItem(item, active) {
+    if (!item || !item.solid || item.type === 'idol') return;
+    const setMeshWire = (mesh, enable) => {
+      if (!mesh || !mesh.material) return;
+      mesh.renderOrder = enable ? 25 : 0;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      mats.forEach((m) => {
+        if (!m) return;
+        if (m.userData._origColorHex === undefined && m.color) {
+          m.userData._origColorHex = m.color.getHex();
         }
+        if (m.userData._origEmissiveHex === undefined && m.emissive) {
+          m.userData._origEmissiveHex = m.emissive.getHex();
+        }
+        m.wireframe = enable;
+        if (enable) {
+          if (m.color) m.color.setHex(0x38bdf8);
+          if (m.emissive) m.emissive.setHex(0x0ea5e9);
+        } else {
+          if (m.color && m.userData._origColorHex !== undefined) m.color.setHex(m.userData._origColorHex);
+          if (m.emissive && m.userData._origEmissiveHex !== undefined) m.emissive.setHex(m.userData._origEmissiveHex);
+        }
+      });
+    };
+    if (item.solid.isMesh) {
+      setMeshWire(item.solid, active);
+    } else if (item.solid.isGroup) {
+      item.solid.traverse((child) => {
+        if (child.isMesh) setMeshWire(child, active);
+      });
+    }
+  }
+
+  function setItemSplatOpacity(item, opacity) {
+    if (!item || !item.splats) return;
+    item.splats.traverse((child) => {
+      const sMesh = child.splatMesh || (child.scenes ? child : null);
+      if (sMesh) {
+        const count = typeof sMesh.getSceneCount === 'function' ? sMesh.getSceneCount() : (sMesh.scenes ? sMesh.scenes.length : 0);
+        for (let i = 0; i < count; i++) {
+          const sc = typeof sMesh.getScene === 'function' ? sMesh.getScene(i) : sMesh.scenes[i];
+          if (sc) sc.opacity = opacity;
+        }
+        if (sMesh.material && sMesh.material.uniforms && sMesh.material.uniforms.sceneOpacity && Array.isArray(sMesh.material.uniforms.sceneOpacity.value)) {
+          for (let i = 0; i < count; i++) {
+            if (sMesh.material.uniforms.sceneOpacity.value[i] !== undefined) {
+              sMesh.material.uniforms.sceneOpacity.value[i] = opacity;
+            }
+          }
+          sMesh.material.uniformsNeedUpdate = true;
+        }
+        if (typeof sMesh.updateTransforms === 'function') sMesh.updateTransforms();
+      }
+      if (child.isPoints && child.material) {
+        const nextTrans = opacity < 0.99;
+        const nextDepthWrite = !nextTrans;
+        if (child.material.transparent !== nextTrans || child.material.depthWrite !== nextDepthWrite) {
+          child.material.transparent = nextTrans;
+          child.material.depthWrite = nextDepthWrite;
+          child.material.needsUpdate = true;
+        }
+        child.material.opacity = opacity;
       }
     });
   }
 
-  // สลับชนิดโมเดล (conch, matchanu, lotus, crystal) และเข้าสู่โหมดชี้วางตำแหน่งบนพื้นทันที
+  function updateItemDisplayMode(item) {
+    const printVisible = currentDisplayMode === 'print' && (item.type !== 'idol' || item.solid.children.length > 0);
+    const seedVisible = currentDisplayMode === 'seed';
+    item.splats.visible = !seedVisible && !printVisible;
+    item.solid.visible = printVisible || (item.type !== 'idol' && currentDisplayMode === 'splat' && isPresetWireframeOverlayActive);
+    item.seed.visible = seedVisible;
+    if (item.collisionMesh) item.collisionMesh.visible = !seedVisible && isPresetWireframeOverlayActive;
+    setItemSplatOpacity(item, (!seedVisible && !printVisible && isPresetWireframeOverlayActive) ? 0.72 : 1.0);
+  }
+
+  // Back-to-Front 3DGS RenderOrder Sorter (prevents distant 3DGS like Golden Conch from drawing over closer 3DGS models)
+  const splatSortEntries = [];
+  const _splatSortVec = new THREE.Vector3();
+
+  function setSplatRootRenderOrder(root, order) {
+    if (!root) return;
+    if (root.splatMesh || root.scenes) {
+      root.renderOrder = order;
+      if (root.splatMesh) root.splatMesh.renderOrder = order;
+      if (root.callbackMesh) root.callbackMesh.renderOrder = 19;
+      return;
+    }
+    root.traverse((child) => {
+      if (child.splatMesh || child.scenes) {
+        child.renderOrder = order;
+        if (child.splatMesh) child.splatMesh.renderOrder = order;
+        if (child.callbackMesh) child.callbackMesh.renderOrder = 19;
+      } else if (child.isPoints) {
+        child.renderOrder = order;
+      }
+    });
+  }
+
+  window.sortMatchanu3DGSRenderOrder = function (cam) {
+    if (!cam) return;
+    splatSortEntries.length = 0;
+    const camPos = cam.position;
+
+    if (typeof window.getSacredConchSplatTarget === 'function') {
+      const conchInfo = window.getSacredConchSplatTarget();
+      if (conchInfo && conchInfo.viewer && conchInfo.worldPosObj) {
+        conchInfo.worldPosObj.getWorldPosition(_splatSortVec);
+        splatSortEntries.push({
+          distSq: camPos.distanceToSquared(_splatSortVec),
+          viewer: conchInfo.viewer,
+          auraPoints: conchInfo.auraPoints || null,
+          root: null
+        });
+      }
+    }
+
+    for (let i = 0; i < placedItemsList.length; i++) {
+      const item = placedItemsList[i];
+      if (!item || !item.group || !item.splats || !item.splats.visible) continue;
+      const gp = item.group.position;
+      const halfH = (item.baseBoxHeight || 1.4) * 0.5 * (item.group.scale.y || 1);
+      _splatSortVec.set(gp.x, gp.y + halfH, gp.z);
+      splatSortEntries.push({
+        distSq: camPos.distanceToSquared(_splatSortVec),
+        viewer: null,
+        auraPoints: null,
+        root: item.splats
+      });
+    }
+
+    if (splatSortEntries.length === 0) return;
+    if (splatSortEntries.length > 1) {
+      splatSortEntries.sort((a, b) => b.distSq - a.distSq);
+    }
+
+    for (let i = 0; i < splatSortEntries.length; i++) {
+      const entry = splatSortEntries[i];
+      const order = 20 + i * 2;
+      if (entry.viewer) {
+        setSplatRootRenderOrder(entry.viewer, order);
+        if (entry.auraPoints) entry.auraPoints.renderOrder = order + 1;
+      } else if (entry.root) {
+        setSplatRootRenderOrder(entry.root, order);
+      }
+    }
+  };
+
+  // Dedicated Overlay Pass (renders Collision Wireframe AFTER 3DGS DropInViewer so 3DGS never covers it)
+  const collisionOverlayScene = new THREE.Scene();
+  const stagedOverlayItems = [];
+  const overlayAnchorPool = [];
+
+  window.prepareMainRenderCollisionOverlays = function () {
+    stagedOverlayItems.length = 0;
+    if (!isPresetWireframeOverlayActive || currentDisplayMode === 'seed') return;
+    for (let i = 0; i < placedItemsList.length; i++) {
+      const item = placedItemsList[i];
+      if (item && item.collisionMesh && item.collisionMesh.visible) {
+        item.collisionMesh.visible = false;
+        stagedOverlayItems.push(item);
+      }
+    }
+  };
+
+  window.renderMatchanuCollisionOverlayPass = function (r, cam) {
+    if (!r || !cam || stagedOverlayItems.length === 0) return;
+
+    let activeCount = 0;
+    for (let i = 0; i < stagedOverlayItems.length; i++) {
+      const item = stagedOverlayItems[i];
+      if (!item || !item.group || !item.collisionMesh) continue;
+      let anchor = overlayAnchorPool[activeCount];
+      if (!anchor) {
+        anchor = new THREE.Group();
+        overlayAnchorPool.push(anchor);
+      }
+      anchor.position.copy(item.group.position);
+      anchor.quaternion.copy(item.group.quaternion);
+      anchor.scale.copy(item.group.scale);
+      item.collisionMesh.visible = true;
+      anchor.add(item.collisionMesh);
+      collisionOverlayScene.add(anchor);
+      stagedOverlayItems[activeCount] = item;
+      activeCount++;
+    }
+
+    if (activeCount > 0) {
+      // Preserve main scene depth buffer (charGroup, terrain, props) so foreground objects occlude wireframe cleanly,
+      // while 3DGS DropInViewer (depthWrite: false) stays underneath the collision wireframe.
+      const savedAutoClear = r.autoClear;
+      r.autoClear = false;
+      r.render(collisionOverlayScene, cam);
+      r.autoClear = savedAutoClear;
+
+      for (let i = 0; i < activeCount; i++) {
+        const item = stagedOverlayItems[i];
+        const anchor = overlayAnchorPool[i];
+        if (item.group && item.collisionMesh) {
+          item.group.add(item.collisionMesh);
+        }
+        collisionOverlayScene.remove(anchor);
+      }
+    }
+    stagedOverlayItems.length = 0;
+  };
+
+  function applyDisplayMode() {
+    placedItemsList.forEach(updateItemDisplayMode);
+  }
+
+  // สลับชนิดโมเดล (bench, lotus_bowl, carriage, lotus_stele) และเข้าสู่โหมดชี้วางตำแหน่งบนพื้นทันที
   window.selectMatchanuModel = function (type) {
-    currentModelType = type;
+    window.__MatchanuPendingIdolDrop = null;
+    const cfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+      ? window.MatchanuPresets.resolveConfig(type)
+      : null;
+    currentModelType = cfg ? cfg.id : type;
     updateGhostBlueprint();
     updateStudioUIButtons();
 
@@ -665,56 +911,91 @@
     window.togglePlacementMode(true);
 
     if (typeof showCharFloatingBubble === 'function') {
-      const typeNames = {
-        conch: '🐚 Golden Magic Conch',
-        matchanu: '🐒 Matchanu Guardian Statue',
-        lotus: '🪷 Koh Kaew Celestial Lotus',
-        crystal: '💎 Chindamani Magic Crystal'
-      };
-      showCharFloatingBubble(`🎯 Selected ${typeNames[type] || 'model'} — move cursor over the sand and click to summon!`);
+      const label = cfg ? `${cfg.icon} ${cfg.name}` : '3D model';
+      showCharFloatingBubble(`🎯 Selected ${label} (.py3s) — move cursor over the sand and click to summon!`);
     }
   };
 
   // สลับ Infill Wireframe / Collision Mesh สำหรับ Solid Mesh ทุกโมเดล และหอยสังข์ตรงกลาง
   window.toggleMatchanuWireframe = function () {
+    isPresetWireframeOverlayActive = !isPresetWireframeOverlayActive;
     if (typeof toggleWireframe === 'function') {
       toggleWireframe();
     }
     placedItemsList.forEach(item => {
-      if (item.solid) {
-        if (item.solid.isMesh && item.solid.material) {
-          item.solid.material.wireframe = !item.solid.material.wireframe;
-        } else if (item.solid.isGroup) {
-          item.solid.traverse((child) => {
-            if (child.isMesh && child.material) {
-              child.material.wireframe = !child.material.wireframe;
-            }
-          });
-        }
-      }
+      applyWireframeStateToItem(item, isPresetWireframeOverlayActive);
     });
+    applyDisplayMode();
+    updateStudioUIButtons();
   };
 
-  // Export .py3s Container Action (ดาวน์โหลดไฟล์โมเดลจริงจาก local assets)
-  window.exportMatchanuPy3s = function () {
-    const isConch = currentModelType === 'conch';
-    const downloadUrl = isConch
-      ? 'assets/models/ornate-golden-conch.py3s'
-      : 'assets/models/matchanu_idol_core.py3s';
-    const a = document.createElement('a');
-    a.href = downloadUrl;
-    a.download = isConch ? 'ornate-golden-conch.py3s' : `matchanu_${currentModelType}_v2.0.py3s`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  // Export .py3s Container Action (ส่งออกได้เฉพาะเมื่อเลือกวัตถุบนฉาก 1 ชิ้นเท่านั้น)
+  window.exportMatchanuPy3s = async function () {
+    const selectedCount = selectedItemIds ? selectedItemIds.size : 0;
+    const singleItem = (typeof window.getSingleSelectedMatchanuItem === 'function')
+      ? window.getSingleSelectedMatchanuItem()
+      : (selectedCount <= 1 ? state.activeTransformItem : null);
+
+    if (!singleItem || selectedCount > 1) {
+      if (typeof window.updateMatchanuExportButtonState === 'function') {
+        window.updateMatchanuExportButtonState();
+      }
+      if (typeof showCharFloatingBubble === 'function') {
+        showCharFloatingBubble(
+          selectedCount > 1
+            ? '⚠️ Multiple objects selected — select only 1 object to Export .py3s'
+            : '⚠️ Click an object on the sand (1 item) before exporting .py3s'
+        );
+      }
+      return;
+    }
+
+    const triggerBlobDownload = (url, name, revoke = false) => {
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        if (a.parentNode) a.parentNode.removeChild(a);
+        if (revoke) URL.revokeObjectURL(url);
+      }, 2500);
+    };
+
+    const activeIdolCfg = singleItem.py3sConfig;
+    let fileName = 'thai-gold-carved-bench.py3s';
+
+    if (singleItem.type === 'idol') {
+      if (!singleItem.exportBlob) return;
+      fileName = activeIdolCfg?.fileName || 'matchanu-3d-idol.py3s';
+      triggerBlobDownload(URL.createObjectURL(singleItem.exportBlob), fileName, true);
+    } else {
+      const cfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+        ? window.MatchanuPresets.resolveConfig(singleItem.type || currentModelType)
+        : null;
+      const downloadUrl = cfg ? cfg.py3sFile : 'assets/models/thai-gold-carved-bench.py3s';
+      fileName = cfg ? `${cfg.slug}.py3s` : 'thai-gold-carved-bench.py3s';
+      try {
+        const res = await fetch(downloadUrl);
+        if (res.ok) {
+          const blob = await res.blob();
+          triggerBlobDownload(URL.createObjectURL(blob), fileName, true);
+        } else {
+          triggerBlobDownload(downloadUrl, fileName, false);
+        }
+      } catch (_) {
+        triggerBlobDownload(downloadUrl, fileName, false);
+      }
+    }
 
     if (typeof showCharFloatingBubble === 'function') {
-      showCharFloatingBubble('💾 Downloaded .py3s seed! Ready for 3D printing');
+      showCharFloatingBubble(`💾 Downloaded ${fileName}`);
     }
     if (typeof playBirdChirp === 'function') {
       playBirdChirp();
     }
-    console.log('[Matchanu Conjurer] Exported .py3s container to user.');
+    console.log(`[Matchanu Conjurer] Exported ${fileName} container for selected item ${singleItem.id}.`);
   };
 
   // อัปเดต HUD Telemetry
@@ -725,10 +1006,10 @@
       if (seedEl) seedEl.innerText = '7.8 KB';
       if (latEl) latEl.innerText = '0 ms';
     } else if (currentDisplayMode === 'splat') {
-      if (seedEl) seedEl.innerText = '2.4 MB (.py3s 3DGS)';
+      if (seedEl) seedEl.innerText = '~4.3 MB (.py3s 3DGS)';
       if (latEl) latEl.innerText = '12 ms';
     } else if (currentDisplayMode === 'print') {
-      if (seedEl) seedEl.innerText = '1.8 MB (.py3s Solid)';
+      if (seedEl) seedEl.innerText = '~1.2 MB (.py3s Solid)';
       if (latEl) latEl.innerText = '18 ms';
     }
   }
@@ -742,18 +1023,27 @@
     if (btnPrint) btnPrint.classList.toggle('active', currentDisplayMode === 'print');
     if (btnSeed) btnSeed.classList.toggle('active', currentDisplayMode === 'seed');
 
+    const btnCollision = document.getElementById('matchanu-btn-collision');
+    if (btnCollision) btnCollision.classList.toggle('active', isPresetWireframeOverlayActive);
+
     // Model Buttons
-    const models = ['conch', 'matchanu', 'lotus', 'crystal'];
+    const models = ['bench', 'lotus_bowl', 'carriage', 'lotus_stele'];
     models.forEach(m => {
       const el = document.getElementById(`model-chip-${m}`);
       if (el) el.classList.toggle('active', currentModelType === m);
     });
   }
 
+  let cachedTransformToolbarEl = null;
+
   // =============================================================================
   // 4. ANIMATION UPDATE LOOP (เรียกใน requestAnimationFrame)
   // =============================================================================
   window.updateMatchanuConjurer = function (delta = 0.016) {
+    if (pendingPlacementMarker.visible) {
+      pendingPlacementLights.update(delta);
+    }
+
     // แอนิเมชันของ 3D Placement Cursor เมื่อเปิดโหมดเล็งตำแหน่ง
     if (isPlacementMode && placementCursorGroup && placementCursorGroup.visible) {
       if (placementReticleOuter) placementReticleOuter.rotation.z += 0.015;
@@ -768,8 +1058,8 @@
     if (state.activeTransformItem && placedItemsList.length > 0 && placedItemsList.includes(state.activeTransformItem)) {
       window.MatchanuTransformUI.updateTransformToolbarPosition();
     } else {
-      const toolbar = document.getElementById('model-transform-toolbar');
-      if (toolbar && toolbar.style.display !== 'none') {
+      if (!cachedTransformToolbarEl) cachedTransformToolbarEl = document.getElementById('model-transform-toolbar');
+      if (cachedTransformToolbarEl && cachedTransformToolbarEl.style.display !== 'none') {
         window.deselectAllModels();
       }
     }
@@ -779,14 +1069,22 @@
     for (let i = placedItemsList.length - 1; i >= 0; i--) {
       const item = placedItemsList[i];
 
-      if (item.splats && item.splats.visible) item.splats.rotation.y += 0.006;
-      if (item.solid && item.solid.visible) item.solid.rotation.y += 0.005;
-      if (item.seed && item.seed.visible) item.seed.rotation.y += 0.004;
-
-      if (item.altar) item.altar.rotation.y += 0.002;
+      if (item.collider && item.group) {
+        const nx = item.group.position.x;
+        const nz = item.group.position.z;
+        const sc = item.group.scale.x || 1;
+        const ry = item.group.rotation.y || 0;
+        const nr = (item.baseColliderRadius || 0.8) * sc;
+        if (item.collider.x !== nx) item.collider.x = nx;
+        if (item.collider.z !== nz) item.collider.z = nz;
+        if (item.collider.r !== nr) item.collider.r = nr;
+        if (item.collider.scale !== sc) item.collider.scale = sc;
+        if (item.collider.rotY !== ry) item.collider.rotY = ry;
+      }
 
       if (item.isSummoning) {
         window.MatchanuVfx.stepSummonWarpAnimation(item, delta);
+        if (item.collisionMesh) item.collisionMesh.scale.copy(item.solid.scale);
       }
     }
   };
@@ -794,14 +1092,13 @@
   window.addEventListener('keydown', (e) => {
     if (!window.is3DActive) return;
     const tag = e.target.tagName.toLowerCase();
-    if (tag === 'input' || tag === 'textarea') return;
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
     if (e.key === 'e' || e.key === 'E') {
       if (!isPlacementMode) {
         window.togglePlacementMode(true);
       } else {
-        window.summonMatchanuAtPlayer(currentModelType, placementTargetPos.x, placementTargetPos.z);
-        window.togglePlacementMode(false);
+        completePlacementAt(placementTargetPos.x, placementTargetPos.z);
       }
     } else if (e.key === 'b' || e.key === 'B') {
       window.togglePlacedItemsModal();
@@ -816,8 +1113,10 @@
       }
       window.togglePlacedItemsModal(false);
       if (typeof window.toggleImageBagModal === 'function') window.toggleImageBagModal(false);
+      if (typeof window.closePy3sConfigModal === 'function') window.closePy3sConfigModal();
       window.closeMatchanuApiKeyModal();
       window.closeMatchanuHelpModal();
+      if (typeof window.closeConceptImagePreview === 'function') window.closeConceptImagePreview();
     } else if ((e.key === 'Delete' || e.key === 'Backspace') && state.activeTransformItem) {
       e.preventDefault();
       window.deleteActiveSelectedModel();
@@ -830,6 +1129,8 @@
   // Expose internal state bridge for matchanu-slot-e-api.js
   window.__MatchanuConjurerBridge = {
     registerSummonedMeshBundle,
+    showPendingPlacement,
+    hidePendingPlacement,
     isPlacementMode: () => isPlacementMode
   };
 

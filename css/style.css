@@ -131,114 +131,6 @@ body {
   }
 }
 
-/* 3D Loading Spinner Overlay (เอฟเฟคหมุนติ้วๆ ระหว่างรอโหลด 3D View) */
-.studio-3d-loader {
-  position: absolute;
-  inset: 0;
-  z-index: 20;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  background: radial-gradient(circle at center, rgba(15, 23, 42, 0.72) 0%, rgba(10, 15, 26, 0.92) 100%);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  opacity: 0;
-  transition: opacity 0.35s ease;
-  pointer-events: none;
-}
-
-.studio-3d-loader.active {
-  display: flex;
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.loader-orbit-wrap {
-  position: relative;
-  width: 78px;
-  height: 78px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.loader-ring-outer {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 3.5px solid rgba(255, 215, 0, 0.14);
-  border-top-color: #ffd700;
-  border-right-color: rgba(255, 215, 0, 0.55);
-  box-shadow: 0 0 18px rgba(255, 215, 0, 0.35);
-  animation: spin3DCW 0.95s linear infinite;
-  will-change: transform;
-}
-
-.loader-ring-inner {
-  position: absolute;
-  inset: 11px;
-  border-radius: 50%;
-  border: 3px solid rgba(56, 189, 248, 0.14);
-  border-bottom-color: #38bdf8;
-  border-left-color: rgba(56, 189, 248, 0.6);
-  animation: spin3DCCW 0.7s linear infinite;
-  will-change: transform;
-}
-
-.loader-core-icon {
-  font-size: 24px;
-  animation: corePulse 1.3s ease-in-out infinite;
-}
-
-.loader-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: #fde047;
-  letter-spacing: 0.3px;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
-}
-
-.loader-sub {
-  font-size: 11px;
-  color: #94a3b8;
-}
-
-@keyframes spin3DCW {
-  from {
-    transform: rotate(0deg);
-  }
-
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes spin3DCCW {
-  from {
-    transform: rotate(360deg);
-  }
-
-  to {
-    transform: rotate(0deg);
-  }
-}
-
-@keyframes corePulse {
-
-  0%,
-  100% {
-    transform: scale(0.92);
-    opacity: 0.85;
-  }
-
-  50% {
-    transform: scale(1.1);
-    opacity: 1;
-  }
-}
-
 /* Vignette shading */
 .vignette {
   position: absolute;
@@ -824,18 +716,49 @@ body {
   flex-direction: column;
 }
 
+.myna-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
 .hybrid-ai-status-pill {
   font-size: 10.5px;
   font-weight: 700;
   padding: 3px 9px;
-  margin-bottom: 6px;
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border-radius: 999px;
   border: 1px solid rgba(250, 204, 21, 0.35);
   background: rgba(15, 23, 42, 0.72);
   color: #fde68a;
-  align-self: flex-start;
   letter-spacing: 0.2px;
   transition: all 0.25s ease;
+}
+
+.myna-clear-btn {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 23, 42, 0.55);
+  color: #cbd5e1;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.myna-clear-btn:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.55);
+  color: #fecaca;
 }
 
 .hybrid-ai-status-pill.is-ondevice {
@@ -852,8 +775,8 @@ body {
 
 /* Game Style Message Stream - Glassmorphic Transparent with Scroll */
 .myna-message-stream {
-  height: 160px;
-  min-height: 90px;
+  height: 225px;
+  min-height: 120px;
   max-height: 360px;
   overflow-y: scroll;
   overflow-x: hidden;
@@ -866,7 +789,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.06);
   border-radius: 10px;
   margin-bottom: 8px;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 /* Prominent Gold & Glass Custom Scrollbar */
@@ -1012,18 +935,13 @@ body {
   to { transform: rotate(360deg); }
 }
 
-/* RPG Dialogue Choices - Glassmorphic */
+/* RPG Dialogue Choices - Glassmorphic (Wrapped neatly so all 8 chips are visible) */
 .myna-chips {
   display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 4px;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-bottom: 2px;
   margin-bottom: 6px;
-  scrollbar-width: none;
-}
-
-.myna-chips::-webkit-scrollbar {
-  display: none;
 }
 
 .myna-chip {
@@ -1422,6 +1340,8 @@ body {
   background: rgba(20, 15, 6, 0.28);
   border: 1px solid rgba(254, 240, 138, 0.26);
   color: #fef08a;
+  opacity: 1;
+  filter: none;
   border-radius: 7px;
   padding: 5px 6px;
   font-size: 9.5px;
@@ -1440,6 +1360,25 @@ body {
   color: #ffffff;
   border-color: #ffd700;
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.3);
+}
+
+.matchanu-util-btn:disabled,
+.matchanu-util-btn.is-disabled {
+  background: rgba(51, 65, 85, 0.48);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+  opacity: 0.55;
+  cursor: not-allowed;
+  filter: grayscale(1);
+  box-shadow: none;
+}
+
+.matchanu-util-btn:disabled:hover,
+.matchanu-util-btn.is-disabled:hover {
+  background: rgba(51, 65, 85, 0.48);
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #94a3b8;
+  box-shadow: none;
 }
 
 .matchanu-engine-specs {
@@ -1847,6 +1786,17 @@ body {
   text-align: center;
 }
 
+.placed-item-thumb {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 9px;
+  object-fit: cover;
+  border: 1.5px solid rgba(255, 215, 0, 0.45);
+  background: radial-gradient(circle at 35% 30%, #1e293b, #0f172a);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
 .placed-item-info {
   flex: 1;
   min-width: 0;
@@ -2097,11 +2047,44 @@ body {
 
 .myna-gen-img-preview {
   width: 100%;
-  max-height: 150px;
-  object-fit: cover;
+  max-height: 120px;
+  object-fit: contain;
+  background: rgba(2, 6, 23, 0.85);
   border-radius: 7px;
   border: 1px solid rgba(255, 255, 255, 0.15);
   display: block;
+  cursor: zoom-in;
+}
+
+.concept-preview-card {
+  width: min(460px, 92vw);
+}
+
+.concept-preview-img-wrap {
+  margin-top: 12px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 45%, #0f172a, #020617);
+  border: 1.5px solid rgba(255, 215, 0, 0.45);
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.concept-preview-img {
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+}
+
+.concept-preview-prompt {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .myna-gen-img-actions {
@@ -2322,6 +2305,85 @@ body {
   outline: none;
   font-family: inherit;
   resize: vertical;
+}
+
+.matchanu-apikey-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.matchanu-apikey-input-wrap input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 40px;
+}
+
+.matchanu-apikey-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.matchanu-apikey-eye-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.matchanu-apikey-eye-btn:hover,
+.matchanu-apikey-eye-btn[aria-pressed="true"] {
+  color: #fde047;
+  background: rgba(250, 204, 21, 0.12);
+  border-color: rgba(250, 204, 21, 0.3);
+}
+
+.apikey-validation-status {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.65);
+  color: #cbd5e1;
+}
+
+.apikey-validation-status.is-checking {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: rgba(12, 74, 110, 0.35);
+  color: #7dd3fc;
+}
+
+.apikey-validation-status.is-ok {
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(6, 78, 59, 0.42);
+  color: #6ee7b7;
+}
+
+.apikey-validation-status.is-err {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(127, 29, 29, 0.42);
+  color: #fecaca;
+}
+
+.apikey-validation-status.is-warn {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: rgba(113, 63, 18, 0.4);
+  color: #fde68a;
 }
 
 .matchanu-apikey-field input:focus,
@@ -2799,4 +2861,301 @@ body {
 .image-bag-btn.danger {
   color: #fca5a5;
   border-color: rgba(239, 68, 68, 0.35);
+}
+
+/* .py3s Conversion Config Modal (Matches AI Assistant Splat-Py3s Modal) */
+.py3s-config-card {
+  width: min(560px, 94vw);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: rgba(15, 23, 42, 0.94);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(250, 204, 21, 0.38);
+  border-radius: 16px;
+  padding: 18px 20px;
+  color: #f8fafc;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.py3s-config-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.py3s-config-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.py3s-config-title-wrap h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #fde047;
+}
+
+.py3s-config-badge {
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(250, 204, 21, 0.18);
+  color: #fde047;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.py3s-config-preview-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: rgba(2, 6, 23, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.py3s-cfg-thumb {
+  width: 82px;
+  height: 82px;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  flex-shrink: 0;
+}
+
+.py3s-cfg-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.py3s-cfg-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.py3s-cfg-chip {
+  font-size: 10.5px;
+  color: #7dd3fc;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.py3s-cfg-ai-btn {
+  border-radius: 999px;
+  border: 1px solid rgba(192, 132, 252, 0.5);
+  background: rgba(126, 34, 206, 0.28);
+  color: #e9d5ff;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 9px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.py3s-cfg-ai-btn:hover {
+  background: rgba(147, 51, 234, 0.45);
+  border-color: #d8b4fe;
+}
+
+.py3s-cfg-reason {
+  font-size: 10.5px;
+  color: #a7f3d0;
+  line-height: 1.35;
+  min-height: 14px;
+}
+
+.py3s-config-scroll {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-right: 2px;
+}
+
+.py3s-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 10px;
+}
+
+.py3s-cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.py3s-cfg-span2 {
+  grid-column: span 2;
+}
+
+.py3s-cfg-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
+.py3s-cfg-input,
+.py3s-cfg-select {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(2, 6, 23, 0.78);
+  color: #f8fafc;
+  font-size: 12px;
+  padding: 6px 9px;
+  outline: none;
+}
+
+.py3s-cfg-input:focus,
+.py3s-cfg-select:focus {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.18);
+}
+
+.py3s-cfg-stats-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  font-size: 11.5px;
+  color: #cbd5e1;
+}
+
+.py3s-cfg-stats-bar strong {
+  color: #fde047;
+  margin-left: 4px;
+}
+
+.py3s-cfg-prompt-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(2, 6, 23, 0.52);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.py3s-cfg-prompt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.py3s-cfg-reset-btn {
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.py3s-cfg-reset-btn:hover {
+  border-color: #fde047;
+  color: #fde047;
+}
+
+.py3s-cfg-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(2, 6, 23, 0.82);
+  color: #f8fafc;
+  font-size: 11.5px;
+  line-height: 1.45;
+  padding: 7px 9px;
+  resize: vertical;
+  min-height: 62px;
+  outline: none;
+  font-family: inherit;
+}
+
+.py3s-cfg-textarea:focus {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+
+.py3s-cfg-prompt-hint {
+  font-size: 10px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+.py3s-cfg-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.py3s-cfg-loading-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: rgba(88, 28, 135, 0.38);
+  border: 1px solid rgba(192, 132, 252, 0.5);
+  color: #f3e8ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+.py3s-cfg-spinner,
+.py3s-cfg-ai-spinner {
+  display: inline-block;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: rgba(192, 132, 252, 0.28);
+  border-top-color: #fde047;
+  border-right-color: #c084fc;
+  animation: mynaSpin 0.72s linear infinite;
+  flex-shrink: 0;
+}
+
+.py3s-cfg-spinner {
+  width: 15px;
+  height: 15px;
+  border-width: 2.5px;
+}
+
+.py3s-cfg-ai-spinner {
+  width: 11px;
+  height: 11px;
+  border-width: 2px;
+  vertical-align: -1px;
+  margin-right: 4px;
 }

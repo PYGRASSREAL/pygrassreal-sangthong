@@ -259,11 +259,11 @@ oceanMesh.receiveShadow = false;
 oceanMesh.renderOrder = -10; // วาดผืนน้ำทะเลก่อนวัตถุ 3DGS Splat เสมอ ไม่ให้ทับซ้อน
 scene.add(oceanMesh);
 
-// อัปเดตระลอกคลื่นทะเลแบบ Low-Poly (Throttle ~30Hz และคำนวณ Normal ~15Hz ลด CPU ลงกว่า 80%)
+// อัปเดตระลอกคลื่นทะเลแบบ Low-Poly (Throttle ~20Hz และคำนวณ Normal ~10Hz ลด CPU)
 let oceanFrameCounter = 0;
 function updateLowPolyWater(elapsedTime) {
   oceanFrameCounter++;
-  if (oceanFrameCounter % 2 !== 0) return;
+  if (oceanFrameCounter % 3 !== 0) return;
 
   const pos = oceanGeo.attributes.position;
   const arr = pos.array;
@@ -278,7 +278,7 @@ function updateLowPolyWater(elapsedTime) {
     arr[i * 3 + 1] = oceanInitialY[i] + wave;
   }
   pos.needsUpdate = true;
-  if (oceanFrameCounter % 4 === 0) {
+  if (oceanFrameCounter % 6 === 0) {
     oceanGeo.computeVertexNormals();
   }
 }
@@ -342,7 +342,7 @@ scene.add(foamMesh2);
 let foamFrameCounter = 0;
 function updateShorelineFoam(elapsedTime) {
   foamFrameCounter++;
-  if (foamFrameCounter % 2 !== 0) return;
+  if (foamFrameCounter % 3 !== 0) return;
 
   const pos1 = foamGeo.attributes.position;
   const pos2 = foamGeo2.attributes.position;

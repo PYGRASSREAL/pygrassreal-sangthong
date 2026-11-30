@@ -10,7 +10,11 @@
   }
 
   function disposeHierarchy(obj) {
+    if (!obj) return;
     obj.traverse((child) => {
+      if (child && child !== obj && child.splatMesh && typeof child.dispose === 'function') {
+        try { child.dispose(); } catch (_) {}
+      }
       if (child.geometry && !(child.geometry.userData && child.geometry.userData.isSharedResource)) {
         child.geometry.dispose();
       }
@@ -26,6 +30,13 @@
     });
   }
 
+  function removeItemCollider(item) {
+    if (!item || !item.collider || !Array.isArray(window.worldColliders)) return;
+    const colIdx = window.worldColliders.indexOf(item.collider);
+    if (colIdx !== -1) window.worldColliders.splice(colIdx, 1);
+    item.collider = null;
+  }
+
   window.deletePlacedItem = function (id) {
     const s = getState();
     const index = s.placedItemsList.findIndex((item) => item.id === id);
@@ -34,6 +45,7 @@
       if (s.activeTransformItem && s.activeTransformItem.id === id) {
         window.deselectAllModels();
       }
+      removeItemCollider(item);
       window.MatchanuVfx.createDisappearBurst(item.pos.x, item.pos.y, item.pos.z);
       s.conjurerMasterGroup.remove(item.group);
       disposeHierarchy(item.group);
@@ -58,6 +70,7 @@
       const index = s.placedItemsList.findIndex((item) => item.id === id);
       if (index !== -1) {
         const item = s.placedItemsList[index];
+        removeItemCollider(item);
         window.MatchanuVfx.createDisappearBurst(item.pos.x, item.pos.y, item.pos.z);
         s.conjurerMasterGroup.remove(item.group);
         disposeHierarchy(item.group);
@@ -78,6 +91,7 @@
     if (s.placedItemsList.length === 0) return;
     const count = s.placedItemsList.length;
     s.placedItemsList.forEach((item) => {
+      removeItemCollider(item);
       window.MatchanuVfx.createDisappearBurst(item.pos.x, item.pos.y, item.pos.z);
       s.conjurerMasterGroup.remove(item.group);
       disposeHierarchy(item.group);
@@ -146,6 +160,44 @@
     }
   }
 
+  function getSingleSelectedPlacedItem() {
+    const s = getState();
+    if (!s || !Array.isArray(s.placedItemsList)) return null;
+    const count = s.selectedItemIds ? s.selectedItemIds.size : 0;
+    if (count > 1) return null;
+    if (count === 1) {
+      const onlyId = s.selectedItemIds.values().next().value;
+      return s.placedItemsList.find((item) => item.id === onlyId) || null;
+    }
+    return (s.activeTransformItem && s.placedItemsList.includes(s.activeTransformItem))
+      ? s.activeTransformItem
+      : null;
+  }
+
+  window.getSingleSelectedMatchanuItem = getSingleSelectedPlacedItem;
+
+  window.updateMatchanuExportButtonState = function () {
+    const btn = document.getElementById('matchanu-btn-export');
+    if (!btn) return;
+    const s = getState();
+    const selectedCount = s && s.selectedItemIds ? s.selectedItemIds.size : 0;
+    const singleItem = getSingleSelectedPlacedItem();
+    const hasPackage = singleItem && (singleItem.type !== 'idol' || singleItem.exportBlob);
+    const canExport = Boolean(hasPackage) && selectedCount <= 1;
+
+    btn.disabled = !canExport;
+    btn.classList.toggle('is-disabled', !canExport);
+    if (canExport) {
+      btn.title = `Export "${singleItem.name}" as .py3s`;
+    } else if (selectedCount > 1) {
+      btn.title = `${selectedCount} items selected — select only 1 item to Export .py3s`;
+    } else if (singleItem) {
+      btn.title = 'A .py3s package is unavailable for this model';
+    } else {
+      btn.title = 'Select 1 object on the sand (or in 3D Bag) to Export .py3s';
+    }
+  };
+
   function selectModelForTransform(item) {
     const s = getState();
     s.activeTransformItem = item;
@@ -166,17 +218,23 @@
       updateTransformToolbarPosition();
     }
     window.setTransformMode(s.activeTransformMode);
+    window.updateMatchanuExportButtonState();
   }
 
   window.deselectAllModels = function () {
     const s = getState();
     window.setTransformMode(null);
     s.activeTransformItem = null;
+    if (s.selectedItemIds) s.selectedItemIds.clear();
     if (s.persistentSelectionRing && s.persistentSelectionRing.parent) {
       s.persistentSelectionRing.parent.remove(s.persistentSelectionRing);
     }
     const toolbar = document.getElementById('model-transform-toolbar');
     if (toolbar) toolbar.style.display = 'none';
+    if (typeof window.returnCameraToCharacterFollow === 'function') {
+      window.returnCameraToCharacterFollow();
+    }
+    window.updateMatchanuExportButtonState();
   };
 
   window.setTransformMode = function (mode) {
@@ -280,6 +338,8 @@
     modal.style.display = nextState ? 'flex' : 'none';
     if (nextState) {
       window.renderPlacedItemsModal();
+    } else {
+      window.deselectAllModels();
     }
   };
 
@@ -302,6 +362,7 @@
       selectAllCb.checked = s.placedItemsList.length > 0 && s.selectedItemIds.size === s.placedItemsList.length;
       selectAllCb.indeterminate = s.selectedItemIds.size > 0 && s.selectedItemIds.size < s.placedItemsList.length;
     }
+    window.updateMatchanuExportButtonState();
 
     if (s.placedItemsList.length === 0) {
       listEl.innerHTML = `
@@ -317,14 +378,22 @@
     let html = '';
     s.placedItemsList.forEach((item) => {
       const isSelected = s.selectedItemIds.has(item.id);
+      const presetCfg = (window.MatchanuPresets && typeof window.MatchanuPresets.resolveConfig === 'function')
+        ? window.MatchanuPresets.resolveConfig(item.type)
+        : null;
+      const thumbUrl = item.thumbnailUrl || (presetCfg && presetCfg.thumbnailUrl) || null;
+      const thumbMarkup = thumbUrl
+        ? `<img class="placed-item-thumb" src="${thumbUrl}" alt="${item.name}" />`
+        : `<span class="placed-item-icon">${item.icon}</span>`;
+
       html += `
-        <div class="placed-item-card ${isSelected ? 'selected' : ''}" id="card-${item.id}" onclick="handlePlacedItemClick('${item.id}', event)">
+        <div class="placed-item-card ${isSelected ? 'selected' : ''}" id="card-${item.id}" onclick="handlePlacedItemClick('${item.id}', event, false)" title="Click to locate & focus camera on this 3D model">
           <input type="checkbox" class="item-checkbox" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); handlePlacedItemClick('${item.id}', event, true)">
-          <span class="placed-item-icon">${item.icon}</span>
+          ${thumbMarkup}
           <div class="placed-item-info">
             <div class="placed-item-name">${item.name}</div>
             <div class="placed-item-meta">
-              <span class="meta-coord">X: ${item.pos.x.toFixed(1)}, Z: ${item.pos.z.toFixed(1)}</span>
+              <span class="meta-coord">📍 X: ${item.pos.x.toFixed(1)}, Z: ${item.pos.z.toFixed(1)}</span>
               <span class="meta-time">🕒 ${item.timestamp}</span>
             </div>
           </div>
@@ -337,10 +406,11 @@
     listEl.innerHTML = html;
   };
 
-  window.handlePlacedItemClick = function (id, event) {
+  window.handlePlacedItemClick = function (id, event, isCheckboxOnly = false) {
     const s = getState();
     const idx = s.placedItemsList.findIndex((item) => item.id === id);
     if (idx === -1) return;
+    const targetItem = s.placedItemsList[idx];
 
     if (event && event.shiftKey && s.lastSelectedIndex !== -1) {
       const start = Math.min(s.lastSelectedIndex, idx);
@@ -348,13 +418,30 @@
       for (let i = start; i <= end; i++) {
         s.selectedItemIds.add(s.placedItemsList[i].id);
       }
-    } else {
+    } else if (isCheckboxOnly) {
       if (s.selectedItemIds.has(id)) {
         s.selectedItemIds.delete(id);
       } else {
         s.selectedItemIds.add(id);
       }
       s.lastSelectedIndex = idx;
+    } else {
+      // Clicking the item card selects it, highlights it with a 3D beacon, and focuses the camera on it
+      s.selectedItemIds.clear();
+      s.selectedItemIds.add(id);
+      s.lastSelectedIndex = idx;
+
+      selectModelForTransform(targetItem);
+      if (window.MatchanuVfx && typeof window.MatchanuVfx.highlightItemIn3D === 'function') {
+        window.MatchanuVfx.highlightItemIn3D(targetItem);
+      }
+      if (targetItem.group && typeof window.focusCameraOnPosition === 'function') {
+        const gp = targetItem.group.position;
+        window.focusCameraOnPosition(gp.x, gp.y, gp.z);
+      }
+      if (typeof showCharFloatingBubble === 'function') {
+        showCharFloatingBubble(`📍 ${targetItem.name} (X: ${targetItem.pos.x.toFixed(1)}, Z: ${targetItem.pos.z.toFixed(1)})`);
+      }
     }
     window.renderPlacedItemsModal();
   };
@@ -395,6 +482,8 @@
       target.closest('.matchanu-studio-panel') ||
       target.closest('#placed-items-modal') ||
       target.closest('#image-bag-modal') ||
+      target.closest('#image-preview-modal') ||
+      target.closest('#matchanu-py3s-config-modal') ||
       target.closest('#matchanu-apikey-modal') ||
       target.closest('#matchanu-help-modal') ||
       target.closest('.myna-chat-hud') ||
@@ -472,4 +561,6 @@
     selectModelForTransform,
     isTargetOverUI: isTargetOverMatchanuUI
   };
+
+  window.updateMatchanuExportButtonState();
 })();

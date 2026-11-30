@@ -146,17 +146,26 @@
       card.title = 'Drag onto Slot (E) or the 3D beach to sculpt 3D';
 
       card.innerHTML = `
-        <img class="image-bag-thumb" src="${item.url}" alt="${escapeHtmlForMyna(item.prompt)}" draggable="true" />
+        <img class="image-bag-thumb" crossorigin="anonymous" src="${item.url}" alt="${escapeHtmlForMyna(item.prompt)}" draggable="true" />
         <div class="image-bag-meta" title="${escapeHtmlForMyna(item.prompt)}">${escapeHtmlForMyna(item.prompt)}</div>
         <div class="image-bag-sub">${escapeHtmlForMyna(item.source)} • ${escapeHtmlForMyna(item.timeLabel || '')}</div>
         <div class="image-bag-actions">
-          <button type="button" class="image-bag-btn summon" title="Send to Slot E for 3D">⚡<span class="bag-btn-txt"> 3D (E)</span></button>
+          <button type="button" class="image-bag-btn summon" title="Place on sand &amp; configure .py3s">⚡<span class="bag-btn-txt"> Conjure 3D</span></button>
           <button type="button" class="image-bag-btn" title="Save image as .png">💾<span class="bag-btn-txt"> Save</span></button>
           <button type="button" class="image-bag-btn danger" title="Delete image">🗑️</button>
         </div>
       `;
 
-      bindIdolImageDragHandlers(card, card.querySelector('img'), item.url, item.prompt);
+      const thumbImg = card.querySelector('img');
+      if (thumbImg) {
+        thumbImg.style.cursor = 'zoom-in';
+        thumbImg.addEventListener('click', () => {
+          if (typeof window.openConceptImagePreview === 'function') {
+            window.openConceptImagePreview(item.url, item.prompt, item.source || 'Saved Concept Art');
+          }
+        });
+      }
+      bindIdolImageDragHandlers(card, thumbImg, item.url, item.prompt);
 
       const btns = card.querySelectorAll('.image-bag-btn');
       if (btns[0]) {

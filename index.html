@@ -33,7 +33,7 @@
   <script src="js/libs/gaussian-splats-3d.umd.js?v=20261128"></script>
 
   <!-- Modular CSS with Cache Buster -->
-  <link rel="stylesheet" href="css/style.css?v=20261129_help_compare_v9">
+  <link rel="stylesheet" href="css/style.css?v=20261130_spin_v49">
 </head>
 
 <body>
@@ -91,17 +91,6 @@
     <!-- 3D Three.js Layer for Stage 3 / Preview Studio -->
     <div id="threejs-layer"></div>
 
-    <!-- 3D View Loading Spinner Overlay -->
-    <div id="studio-3d-loader" class="studio-3d-loader">
-      <div class="loader-orbit-wrap">
-        <div class="loader-ring-outer"></div>
-        <div class="loader-ring-inner"></div>
-        <div class="loader-core-icon">🐚</div>
-      </div>
-      <div class="loader-title">Opening Interactive 3D Studio...</div>
-      <div class="loader-sub" id="loader-3d-status">Preparing WebGL Shaders &amp; 3DGS Models</div>
-    </div>
-
     <div class="vignette"></div>
   </div>
 
@@ -148,8 +137,12 @@
     </div>
 
     <div class="myna-chat-body" id="myna-chat-body">
-      <div class="hybrid-ai-status-pill is-local" id="hybrid-ai-status-pill"
-        title="Firebase AI Logic Hybrid Inference Status (On-Device Gemini Nano ⇄ Cloud)">⚡ Hybrid AI: Detecting...
+      <div class="myna-top-row">
+        <div class="hybrid-ai-status-pill is-local" id="hybrid-ai-status-pill"
+          title="Firebase AI Logic Hybrid Inference Status (On-Device Gemini Nano ⇄ Cloud)">⚡ Hybrid AI: Detecting...
+        </div>
+        <button type="button" class="myna-clear-btn" id="myna-clear-btn" onclick="clearMynaChat()"
+          title="Clear chat history">🧹 Clear</button>
       </div>
       <!-- Game Style Message Stream -->
       <div class="myna-message-stream" id="myna-messages">
@@ -165,28 +158,12 @@
         </div>
       </div>
 
-      <!-- Quick RPG Dialogue Choices -->
+      <!-- Random Ancient Artifact Prompt Generator -->
       <div class="myna-chips">
-        <button class="myna-chip" onclick="askMyna('Where is this island?')"><span class="chip-num">[1]</span> 🏝️
-          Where are we?</button>
-        <button class="myna-chip" onclick="askMyna('Where is the Golden Cave?')"><span class="chip-num">[2]</span> 🪨
-          Golden Cave?</button>
-        <button class="myna-chip" onclick="askMyna('Show me the Ngaw Pa hut')"><span class="chip-num">[3]</span> 🛖
-          Bamboo Hut</button>
-        <button class="myna-chip" onclick="askMyna('What is the Jindamani Mantra?')"><span class="chip-num">[4]</span>
-          🐚
-          Jindamani Mantra</button>
-        <button class="myna-chip" onclick="askMyna('Do an aerial flip!')"><span class="chip-num">[5]</span> ✨
-          Fly &amp; Flip!</button>
-        <button class="myna-chip" onclick="askMyna('Tell me about the island wildlife')"><span
-            class="chip-num">[6]</span> 🦌
-          Island Wildlife</button>
-        <button class="myna-chip" onclick="askMyna('Summon Matchanu 3DGS model on the sand')"><span
-            class="chip-num">[7]</span> ✨
-          Summon 3D Model</button>
-        <button class="myna-chip" onclick="askMyna('Generate image of a glowing golden conch')"><span
-            class="chip-num">[8]</span> 🎨
-          Generate 2D Art</button>
+        <button type="button" class="myna-chip" id="myna-random-prompt-btn" onclick="suggestRandomArtifactPrompt()"
+          title="Suggest a random ancient relic / artifact prompt to generate a 3D model">
+          🎲 <span id="myna-random-prompt-label">Random Relic Prompt</span>
+        </button>
       </div>
 
       <!-- Game Chat Command Input Form -->
@@ -246,31 +223,23 @@
     </div>
 
     <div class="matchanu-panel-body" id="matchanu-panel-body">
-      <!-- Main Summon Action & Idol Image Drop Slot (E) -->
-      <button class="matchanu-summon-btn" id="matchanu-summon-btn" onclick="togglePlacementMode()"
-        ondragover="onSlotEDragOver(event)" ondragleave="onSlotEDragLeave(event)" ondrop="onSlotEDrop(event)"
-        title="Point &amp; place 3D model (Press E) or drop a 2D image here to conjure a 3D Idol">
-        <span class="btn-sparkle">🪄</span>
-        <span>Summon on Sand (Press E)</span>
-      </button>
-      <div class="matchanu-e-drophint" id="matchanu-e-drophint">📥 Drag a 2D image onto <strong>(E)</strong> or the sand
-        to conjure a 3D Idol</div>
-
-      <!-- Preset Model Selector -->
-      <div class="matchanu-section-label">Select Model (Click or Drag onto Sand):</div>
+      <!-- Preset .py3s Model Selector (4 Core Assets) -->
+      <div class="matchanu-section-label">Select .py3s Model (Click or Drag onto Sand):</div>
       <div class="matchanu-model-grid">
-        <button class="matchanu-chip active" id="model-chip-conch" onclick="selectMatchanuModel('conch')"
-          onpointerdown="onModelChipPointerDown('conch', event)" title="Click or drag onto the 3D sand">🐚 Golden
-          Conch</button>
-        <button class="matchanu-chip" id="model-chip-matchanu" onclick="selectMatchanuModel('matchanu')"
-          onpointerdown="onModelChipPointerDown('matchanu', event)" title="Click or drag onto the 3D sand">🐒
-          Matchanu</button>
-        <button class="matchanu-chip" id="model-chip-lotus" onclick="selectMatchanuModel('lotus')"
-          onpointerdown="onModelChipPointerDown('lotus', event)" title="Click or drag onto the 3D sand">🪷 Sky
-          Lotus</button>
-        <button class="matchanu-chip" id="model-chip-crystal" onclick="selectMatchanuModel('crystal')"
-          onpointerdown="onModelChipPointerDown('crystal', event)" title="Click or drag onto the 3D sand">💎 Jindamani
-          Gem</button>
+        <button class="matchanu-chip active" id="model-chip-bench" onclick="selectMatchanuModel('bench')"
+          onpointerdown="onModelChipPointerDown('bench', event)" title="Thai Gold Carved Bench (.py3s 3DGS + Solid)">🪑
+          Gold Bench</button>
+        <button class="matchanu-chip" id="model-chip-lotus_bowl" onclick="selectMatchanuModel('lotus_bowl')"
+          onpointerdown="onModelChipPointerDown('lotus_bowl', event)"
+          title="Thai Golden Lotus Bowl (.py3s 3DGS + Solid)">🪷
+          Lotus Bowl</button>
+        <button class="matchanu-chip" id="model-chip-carriage" onclick="selectMatchanuModel('carriage')"
+          onpointerdown="onModelChipPointerDown('carriage', event)" title="Thai Royal Carriage (.py3s 3DGS + Solid)">👑
+          Royal Carriage</button>
+        <button class="matchanu-chip" id="model-chip-lotus_stele" onclick="selectMatchanuModel('lotus_stele')"
+          onpointerdown="onModelChipPointerDown('lotus_stele', event)"
+          title="Ornate Golden Lotus Stele (.py3s 3DGS + Solid)">🗿
+          Lotus Stele</button>
       </div>
 
       <!-- Mode Selector -->
@@ -286,11 +255,12 @@
 
       <!-- Utility Actions -->
       <div class="matchanu-util-row">
-        <button class="matchanu-util-btn" onclick="toggleMatchanuWireframe()" title="Toggle View Collision Wireframe">
+        <button class="matchanu-util-btn" id="matchanu-btn-collision" onclick="toggleMatchanuWireframe()"
+          title="Toggle View Collision Wireframe">
           <span>🌐 View Collision</span>
         </button>
-        <button class="matchanu-util-btn" onclick="exportMatchanuPy3s()"
-          title="Download Single-Container .py3s for 3D Printing">
+        <button class="matchanu-util-btn is-disabled" id="matchanu-btn-export" disabled onclick="exportMatchanuPy3s()"
+          title="Select 1 object on the sand (or in 3D Bag) to Export .py3s">
           <span>💾 Export .py3s</span>
         </button>
       </div>
@@ -440,8 +410,29 @@
       </div>
 
       <div class="modal-footer">
-        <span>💡 Drag top bar to move • Click <strong>⚡ Conjure 3D</strong> or drag onto <strong>E</strong>
-          anytime</span>
+        <span>💡 Drag top bar to move • Click <strong>⚡</strong> or drag onto the sand to conjure 3D</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Center 2D Concept Art Preview -->
+  <div id="image-preview-modal" class="matchanu-apikey-modal" style="display: none;"
+    onclick="if(event.target===this) closeConceptImagePreview()">
+    <div class="matchanu-apikey-card concept-preview-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+        <h3 id="preview-concept-title" style="margin:0;font-size:15px;color:#fde047;">🎨 2D Concept Art</h3>
+        <button class="modal-close-btn" onclick="closeConceptImagePreview()" title="Close (Esc)">✕</button>
+      </div>
+      <div class="concept-preview-img-wrap">
+        <img id="preview-concept-img" class="concept-preview-img" crossorigin="anonymous" src="" alt="Generated 2D Concept Art" />
+      </div>
+      <div id="preview-concept-prompt" class="concept-preview-prompt"></div>
+      <div class="matchanu-apikey-actions" style="justify-content: space-between;">
+        <button type="button" class="matchanu-apikey-btn save" id="btn-preview-conjure">⚡ Conjure 3D (.py3s)</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="matchanu-apikey-btn close" id="btn-preview-save">💾 Save</button>
+          <button type="button" class="matchanu-apikey-btn close" onclick="closeConceptImagePreview()">Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -476,53 +467,175 @@
       </div>
       <div class="matchanu-apikey-field">
         <label for="input-fal-api-key">🔑 Unified Studio Key (Cloud 2D Art + 3D Idol)</label>
-        <input type="password" id="input-fal-api-key" placeholder="Paste single Studio Key here (Optional)"
-          autocomplete="off" />
+        <div class="matchanu-apikey-input-wrap">
+          <input type="password" id="input-fal-api-key" placeholder="Paste single Studio Key here (Optional)"
+            oninput="onStudioApiKeyInput()" autocomplete="off" />
+          <button type="button" class="matchanu-apikey-eye-btn" id="btn-toggle-fal-key-vis"
+            onclick="toggleMatchanuApiKeyVisibility()" aria-label="Show or hide Studio Key" aria-pressed="false"
+            title="Show API Key">
+            <svg id="icon-fal-key-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div id="apikey-validation-status" class="apikey-validation-status" style="display: none;"></div>
       </div>
       <div class="matchanu-apikey-actions">
         <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear</button>
         <button type="button" class="matchanu-apikey-btn close" onclick="closeMatchanuApiKeyModal()">Cancel</button>
-        <button type="button" class="matchanu-apikey-btn save" onclick="saveMatchanuApiKeysFromModal()">Save &amp;
-          Apply</button>
+        <button type="button" class="matchanu-apikey-btn save" id="btn-save-studio-key"
+          onclick="saveMatchanuApiKeysFromModal()">Save &amp; Apply</button>
       </div>
     </div>
   </div>
 
-  <!-- Modal: Unified Studio Key (Single Input) -->
-  <div id="matchanu-apikey-modal" class="matchanu-apikey-modal" style="display: none;"
-    onclick="if(event.target===this) closeMatchanuApiKeyModal()">
-    <div class="matchanu-apikey-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <h3 style="margin:0;font-size:15px;color:#fde047;">🔑 Studio Key Settings</h3>
-        <button class="modal-close-btn" onclick="closeMatchanuApiKeyModal()" title="Close">✕</button>
+  <!-- Modal: .py3s Conversion Config (Matches AI Assistant Py3s Modal) -->
+  <div id="matchanu-py3s-config-modal" class="matchanu-apikey-modal" style="display: none;"
+    onclick="if(event.target===this) closePy3sConfigModal()">
+    <div class="py3s-config-card">
+      <div class="py3s-config-header">
+        <div class="py3s-config-title-wrap">
+          <span class="py3s-config-badge">.py3s CONVERTER</span>
+          <h3>💎 Configure .py3s Conversion (3DGS + Print)</h3>
+        </div>
+        <button type="button" class="modal-close-btn" onclick="closePy3sConfigModal()" title="Close">✕</button>
       </div>
-      <p style="margin:6px 0 0;font-size:11.5px;color:#cbd5e1;line-height:1.45;">
-        <span
-          style="display:inline-block;padding:4px 8px;border-radius:6px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-weight:600;margin-bottom:6px;">
-          ✅ Hybrid AI Chat Built-in (Gemini Nano + Firebase AI Logic)
-        </span><br />
-        Enter <strong>one unified key</strong> below for both Cloud 2D Art &amp; 3D Idol sculpting (saved only in your
-        browser
-        <code>localStorage</code>). Leave blank for automatic local mode.
-      </p>
-      <div class="matchanu-txt-dropzone" id="apikey-txt-dropzone"
-        onclick="document.getElementById('input-apikey-txt-file').click()" ondragover="onApiTxtDragOver(event)"
-        ondragleave="onApiTxtDragLeave(event)" ondrop="onApiTxtDrop(event)">
-        <input type="file" id="input-apikey-txt-file" accept=".txt,.env,.key,text/plain" style="display:none;"
-          onchange="onApiTxtInputChange(event)" />
-        <div class="txt-drop-title">📄 Click or drag &amp; drop <code>sangthong-api.txt</code> here</div>
-        <div class="txt-drop-sub" id="apikey-txt-status">Optional quick import from text file</div>
+
+      <div class="py3s-config-preview-row">
+        <img id="py3s-cfg-thumb" class="py3s-cfg-thumb" alt="2D Source Preview" />
+        <div class="py3s-cfg-meta">
+          <label class="py3s-cfg-label" for="py3s-cfg-filename">Model &amp; File Name (.py3s)</label>
+          <input id="py3s-cfg-filename" type="text" class="py3s-cfg-input" placeholder="e.g. golden-royal-coffer"
+            oninput="if(window.markPy3sFilenameEdited) markPy3sFilenameEdited()" />
+          <div class="py3s-cfg-subrow">
+            <span id="py3s-cfg-coords" class="py3s-cfg-chip">📍 Sand Drop Ready</span>
+            <button type="button" id="py3s-cfg-ai-btn" class="py3s-cfg-ai-btn"
+              onclick="applySmartDetectToPy3sModal(false)">🤖 AI Auto-Preset</button>
+          </div>
+          <div id="py3s-cfg-ai-reason" class="py3s-cfg-reason"></div>
+        </div>
       </div>
-      <div class="matchanu-apikey-field">
-        <label for="input-fal-api-key">🔑 Unified Studio Key (Cloud 2D Art + 3D Idol)</label>
-        <input type="password" id="input-fal-api-key" placeholder="Paste single Studio Key here (Optional)"
-          autocomplete="off" />
+
+      <div class="py3s-config-scroll">
+        <div class="py3s-cfg-grid">
+          <div class="py3s-cfg-field py3s-cfg-span2">
+            <label class="py3s-cfg-label" for="py3s-cfg-category">Object Category (Smart Slicer Preset)</label>
+            <select id="py3s-cfg-category" class="py3s-cfg-select" onchange="onPy3sCategoryChange()">
+              <option value="rigid-solid">Rigid Solid / Architecture / Stone</option>
+              <option value="metal">Metal / Gold / Bronze / Alloy</option>
+              <option value="glass">Glass / Crystal / Celadon (Fragile)</option>
+              <option value="plant">Plant / Foliage / Floral</option>
+              <option value="skin">Statue / Skin / Soft Organic</option>
+              <option value="cloth">Cloth / Fabric / Garment</option>
+              <option value="mixed">Mixed Material Scene</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-height">Target Height (mm)</label>
+            <input id="py3s-cfg-height" type="number" min="20" max="500" step="5" value="120"
+              class="py3s-cfg-input" oninput="recalcPy3sConfigSummary()" />
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-material">Material</label>
+            <select id="py3s-cfg-material" class="py3s-cfg-select" onchange="onPy3sMaterialChange()">
+              <option value="PETG-CF">PETG-CF (Carbon Fiber • Recommended)</option>
+              <option value="PETG">PETG (Impact &amp; Heat Resistant)</option>
+              <option value="PLA">PLA (Easy Print • Fine Detail)</option>
+              <option value="TPU">TPU (Flexible &amp; Durable)</option>
+              <option value="Resin">Resin (Ultra High Resolution)</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-layer">Layer Height</label>
+            <select id="py3s-cfg-layer" class="py3s-cfg-select" onchange="recalcPy3sConfigSummary()">
+              <option value="0.12">0.12 mm (Fine)</option>
+              <option value="0.16" selected>0.16 mm (Optimal)</option>
+              <option value="0.20">0.20 mm (Standard)</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-infill">Infill Density</label>
+            <select id="py3s-cfg-infill" class="py3s-cfg-select" onchange="recalcPy3sConfigSummary()">
+              <option value="15">15% Gyroid</option>
+              <option value="20" selected>20% Gyroid</option>
+              <option value="40">40% Structural</option>
+              <option value="100">100% Solid</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-support">Support Type</label>
+            <select id="py3s-cfg-support" class="py3s-cfg-select" onchange="recalcPy3sConfigSummary()">
+              <option value="tree" selected>Tree (Auto Recommended)</option>
+              <option value="normal">Normal (Grid)</option>
+              <option value="pva-soluble">PVA Soluble (Water-Washable)</option>
+              <option value="none">None (Off)</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-placement">Support Placement</label>
+            <select id="py3s-cfg-placement" class="py3s-cfg-select">
+              <option value="build-plate" selected>Build Plate Only</option>
+              <option value="everywhere">Everywhere</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-overhang">Overhang Angle</label>
+            <select id="py3s-cfg-overhang" class="py3s-cfg-select">
+              <option value="35">35° (Safe)</option>
+              <option value="45" selected>45° (Standard)</option>
+              <option value="55">55° (Steep)</option>
+            </select>
+          </div>
+
+          <div class="py3s-cfg-field">
+            <label class="py3s-cfg-label" for="py3s-cfg-exportmode">Container Output</label>
+            <select id="py3s-cfg-exportmode" class="py3s-cfg-select">
+              <option value="full" selected>Full .py3s (3DGS + Solid Print)</option>
+              <option value="compact-ue5">Compact .py3s (3DGS + Collision)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="py3s-cfg-stats-bar">
+          <div>
+            <span class="stat-k">Est. Print Size:</span>
+            <strong id="py3s-cfg-stat-dim">120 × 120 × 120 mm</strong>
+          </div>
+          <div>
+            <span class="stat-k">Est. Weight:</span>
+            <strong id="py3s-cfg-stat-weight">~95 g</strong>
+          </div>
+        </div>
+
+        <div class="py3s-cfg-prompt-box">
+          <div class="py3s-cfg-prompt-head">
+            <label class="py3s-cfg-label" for="py3s-cfg-system-prompt">✨ Data System Prompt for AI Slicer Copilot (Section 7)</label>
+            <button type="button" id="py3s-cfg-reset-prompt" class="py3s-cfg-reset-btn" style="display: none;"
+              onclick="resetPy3sSystemPrompt()">Reset to default</button>
+          </div>
+          <textarea id="py3s-cfg-system-prompt" class="py3s-cfg-textarea" rows="3"
+            oninput="if(window.onPy3sSystemPromptInput) onPy3sSystemPromptInput()"
+            placeholder="Describe visible shapes, textures, and details seen in the model..."></textarea>
+          <div class="py3s-cfg-prompt-hint">This visual description is embedded in the .py3s file (dimensions, material, support, and weight above are saved automatically).</div>
+        </div>
       </div>
-      <div class="matchanu-apikey-actions">
-        <button type="button" class="matchanu-apikey-btn clear" onclick="clearMatchanuApiKeysFromModal()">Clear</button>
-        <button type="button" class="matchanu-apikey-btn close" onclick="closeMatchanuApiKeyModal()">Cancel</button>
-        <button type="button" class="matchanu-apikey-btn save" onclick="saveMatchanuApiKeysFromModal()">Save &amp;
-          Apply</button>
+
+      <div class="py3s-cfg-actions" id="py3s-cfg-actions">
+        <div id="py3s-cfg-loading-status" class="py3s-cfg-loading-pill" style="display: none;">
+          <span class="py3s-cfg-spinner" aria-hidden="true"></span>
+          <span>AI analyzing image &amp; preparing .py3s...</span>
+        </div>
+        <button type="button" class="matchanu-apikey-btn save" id="btn-confirm-py3s-convert"
+          onclick="confirmPy3sConfigAndSummon()">⚡ Convert &amp; Summon .py3s</button>
       </div>
     </div>
   </div>
@@ -729,27 +842,27 @@
   <script src="js/SkeletonUtils.js"></script>
 
   <!-- Modular Application Scripts with Cache Buster -->
-  <script src="js/scene3d.js?v=20261121_67"></script>
-  <script src="js/environment.js?v=20261128_ocean_fix"></script>
+  <script src="js/scene3d.js?v=20261130_opt_v5"></script>
+  <script src="js/environment.js?v=20261130_opt_v45"></script>
   <script src="js/nature-props.js?v=20261121_67"></script>
   <script src="js/folklore-props.js?v=20261121_67"></script>
   <script src="js/props-raft.js?v=20261121_67"></script>
   <script src="js/wildlife.js?v=20261121_67"></script>
   <script src="js/sky-critters.js?v=20261121_69"></script>
-  <script src="js/sacred-conch.js?v=20261128_real_3dgs_v5"></script>
-  <script src="js/matchanu-presets.js?v=20261121_97"></script>
-  <script src="js/matchanu-vfx.js?v=20261128_v6"></script>
-  <script src="js/matchanu-conjurer.js?v=20261129_py3s_mode"></script>
-  <script src="js/matchanu-transform-bag-ui.js?v=20261128_v6"></script>
-  <script src="js/matchanu-slot-e-api.js?v=20261129_fal_txt"></script>
-  <script src="js/character.js?v=20261128_warp_v8"></script>
+  <script src="js/matchanu-presets.js?v=20261130_opt_v45"></script>
+  <script src="js/sacred-conch.js?v=20261130_depth_v47"></script>
+  <script src="js/matchanu-vfx.js?v=20261130_col_v39"></script>
+  <script src="js/matchanu-conjurer.js?v=20261130_depth_v47"></script>
+  <script src="js/matchanu-transform-bag-ui.js?v=20261130_en_v34"></script>
+  <script src="js/matchanu-slot-e-api.js?v=20261130_spin_v49"></script>
+  <script src="js/character.js?v=20261130_follow_v11"></script>
   <script src="js/concept-art-2d.js?v=20261121_97"></script>
-  <script type="module" src="js/firebase-hybrid-ai.js?v=20261129_fix403"></script>
+  <script type="module" src="js/firebase-hybrid-ai.js?v=20261130_en_v33"></script>
   <script src="js/ai-companion.js?v=20261128_bubble_v2"></script>
-  <script src="js/myna-chat-engine.js?v=20261129_py3s_mode"></script>
-  <script src="js/image-bag-db.js?v=20261121_97"></script>
+  <script src="js/myna-chat-engine.js?v=20261130_cleanpanel_v30"></script>
+  <script src="js/image-bag-db.js?v=20261130_cleanpanel_v30"></script>
   <script src="js/timeline.js?v=20261129_retry_v102"></script>
-  <script src="js/app.js?v=20261129_v98"></script>
+  <script src="js/app.js?v=20261130_depth_v47"></script>
 </body>
 
 </html>

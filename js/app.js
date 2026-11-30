@@ -5,29 +5,10 @@
 
 let is3DAnimLoopRunning = false;
 let cachedMynaChatHud = null;
-let hasWarmedUp3D = false;
-let loaderWaitTimer = null;
 let stage2PushHideTimer = null;
-
-window.show3DLoader = function(subText = 'Preparing WebGL Shaders & 3DGS Models') {
-  const loaderEl = document.getElementById('studio-3d-loader');
-  const subEl = document.getElementById('loader-3d-status');
-  if (subEl && subText) subEl.innerText = subText;
-  if (loaderEl) loaderEl.classList.add('active');
-};
-
-window.hide3DLoader = function() {
-  if (loaderWaitTimer) {
-    clearInterval(loaderWaitTimer);
-    loaderWaitTimer = null;
-  }
-  const loaderEl = document.getElementById('studio-3d-loader');
-  if (loaderEl) loaderEl.classList.remove('active');
-};
 
 function switchTo2D() {
   window.is3DActive = false;
-  window.hide3DLoader();
   if (stage2PushHideTimer) {
     clearTimeout(stage2PushHideTimer);
     stage2PushHideTimer = null;
@@ -116,30 +97,6 @@ function switchTo3D() {
     controls.update();
   }
 
-  // แสดงเอฟเฟคหมุนรอ 3D เฉพาะกรณีที่กำลังโหลดโมเดลหลักหรือเตรียม WebGL ครั้งแรก
-  const needModelWait = (typeof characterModel === 'undefined' || !characterModel);
-  if (!hasWarmedUp3D || needModelWait) {
-    window.show3DLoader(needModelWait ? 'Loading 3D character & island environment...' : 'Preparing WebGL Shaders...');
-    const enterTime = performance.now();
-    let renderedWarmFrames = 0;
-
-    if (loaderWaitTimer) clearInterval(loaderWaitTimer);
-    loaderWaitTimer = setInterval(() => {
-      if (!window.is3DActive) {
-        window.hide3DLoader();
-        return;
-      }
-      renderedWarmFrames++;
-      const modelReady = (typeof characterModel !== 'undefined' && !!characterModel);
-      const elapsed = performance.now() - enterTime;
-      // ปิดตัวโหลดทันทีเมื่อเฟรมแรกเรนเดอร์เสร็จและโมเดลพร้อม (หรือสูงสุด 2.2 วินาทีกันค้าง)
-      if ((modelReady && renderedWarmFrames >= 3 && elapsed >= 320) || elapsed >= 2200) {
-        hasWarmedUp3D = true;
-        window.hide3DLoader();
-      }
-    }, 60);
-  }
-
   // รีเซ็ต clock delta แล้วปลุกลูป 3D เฉพาะเมื่ออยู่ในโหมด 3D เท่านั้น
   if (typeof clock !== 'undefined') clock.getDelta();
   if (!is3DAnimLoopRunning) {
@@ -179,7 +136,10 @@ function animate() {
     return;
   }
   requestAnimationFrame(animate);
-  const delta = (typeof clock !== 'undefined') ? Math.min(clock.getDelta(), 0.1) : 0.016;
+  if (document.hidden) return;
+  const hasClock = typeof clock !== 'undefined';
+  const delta = hasClock ? Math.min(clock.getDelta(), 0.1) : 0.016;
+  const elapsed = hasClock ? clock.elapsedTime : 0;
 
   // การันตีการแสดงผลของกล่องแชทนกขุนทองเมื่ออยู่ในโหมด 3D (cache element ไว้ไม่ต้อง query ทุกเฟรม)
   if (!cachedMynaChatHud) cachedMynaChatHud = document.getElementById('myna-chat-hud');
@@ -204,18 +164,18 @@ function animate() {
     }
 
     // อัปเดตระลอกคลื่นทะเล 3D สไตล์ Low-Poly
-    if (typeof updateLowPolyWater === 'function' && typeof clock !== 'undefined') {
-      updateLowPolyWater(clock.getElapsedTime());
+    if (hasClock && typeof updateLowPolyWater === 'function') {
+      updateLowPolyWater(elapsed);
     }
 
     // อัปเดตฟองคลื่นสีขาวซัดซ่าริมหาดทรายรอบเกาะ (Shoreline Sea Foam)
-    if (typeof updateShorelineFoam === 'function' && typeof clock !== 'undefined') {
-      updateShorelineFoam(clock.getElapsedTime());
+    if (hasClock && typeof updateShorelineFoam === 'function') {
+      updateShorelineFoam(elapsed);
     }
 
     // อัปเดตการลอยกระเพื่อมตามระลอกคลื่นของเรือแพริมหาด (Floating Bamboo House-Raft Bobbing)
-    if (typeof updateBambooRaft === 'function' && typeof clock !== 'undefined') {
-      updateBambooRaft(clock.getElapsedTime());
+    if (hasClock && typeof updateBambooRaft === 'function') {
+      updateBambooRaft(elapsed);
     }
 
     // อัปเดตแอนิเมชันสัตว์ป่ามนต์จินดามณี (ฝูงกวางและวัวป่าเล็มหญ้า)
@@ -224,8 +184,8 @@ function animate() {
     }
 
     // อัปเดตนกกระสาบินวนรอบทะเลตามแนวเมฆ และผีเสื้อกระพือปีกรอบพุ่มไม้ (Pass-through / No Collision)
-    if (typeof updateSkyCritters === 'function' && typeof clock !== 'undefined') {
-      updateSkyCritters(delta, clock.getElapsedTime());
+    if (hasClock && typeof updateSkyCritters === 'function') {
+      updateSkyCritters(delta, elapsed);
     }
 
     // อัปเดตระบบเสกโมเดล 3D Matchanu Altar และเอฟเฟกต์วงเวทย์บนพื้น
@@ -239,8 +199,8 @@ function animate() {
     }
 
     // อัปเดตกองไฟหน้าถ้ำ (เปลวไฟเต้นระบำ และแสงไฟกะพริบ)
-    if (typeof updateCampfire === 'function' && typeof clock !== 'undefined') {
-      updateCampfire(clock.getElapsedTime());
+    if (hasClock && typeof updateCampfire === 'function') {
+      updateCampfire(elapsed);
     }
 
     // อัปเดตการเคลื่อนที่และฟิสิกส์ของตัวละคร (WASD เดิน/วิ่ง/กระโดด/Follow Cam)
@@ -253,7 +213,16 @@ function animate() {
     }
 
     if (typeof renderer !== 'undefined' && typeof scene !== 'undefined' && typeof camera !== 'undefined') {
+      if (typeof window.sortMatchanu3DGSRenderOrder === 'function') {
+        window.sortMatchanu3DGSRenderOrder(camera);
+      }
+      if (typeof window.prepareMainRenderCollisionOverlays === 'function') {
+        window.prepareMainRenderCollisionOverlays();
+      }
       renderer.render(scene, camera);
+      if (typeof window.renderMatchanuCollisionOverlayPass === 'function') {
+        window.renderMatchanuCollisionOverlayPass(renderer, camera);
+      }
     }
 }
 if (window.is3DActive) {

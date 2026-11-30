@@ -80,9 +80,10 @@ innerRingMesh.position.y = 0.285;
 pedestalGroup.add(innerRingMesh);
 
 // =============================================================================
-// 2. ORNATE GOLDEN SACRED CONCH: REAL 3DGS SPLAT (.spz) + 1:1 COLLISION (.glb)
+// 2. ORNATE GOLDEN SACRED CONCH: PURE .PY3S (SPZ v4 3DGS + SECTION 2 SOLID GLB)
 // =============================================================================
 const CONCH_SCALE = 4.2;
+const CONCH_PY3S_URL = 'assets/models/ornate-golden-conch.py3s?v=20261130_pure_py3s';
 const mainGroup = new THREE.Group();
 mainGroup.position.set(0, 0.36, 0);
 scene.add(mainGroup);
@@ -110,18 +111,28 @@ const conchColliderGroup = new THREE.Group();
 conchColliderGroup.visible = false; // ซ่อนตาข่าย Hitbox ไว้เป็นค่าเริ่มต้น เปิดดูได้ผ่านปุ่ม View Collision
 mainGroup.add(conchColliderGroup);
 
-// A. โหลด 1:1 Collision Mesh (50,989 Triangles, Draco-compressed 142 KB)
-if (typeof THREE.GLTFLoader !== 'undefined') {
-  const conchLoader = new THREE.GLTFLoader();
-  if (typeof THREE.DRACOLoader !== 'undefined') {
-    const draco = new THREE.DRACOLoader();
-    draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
-    conchLoader.setDRACOLoader(draco);
+const G3D = window['Gaussian Splats 3D'] || window.GaussianSplats3D;
+let conchSplatViewer = null;
+
+async function mountRealGoldenConchFromPy3s() {
+  const loaderApi = window.Py3sContainerLoader;
+  if (!loaderApi) {
+    console.warn('Py3sContainerLoader unavailable.');
+    return;
   }
-  conchLoader.load(
-    'assets/models/ornate_golden_conch_collider.glb?v=20261128_full',
-    (gltf) => {
-      const colModel = gltf.scene;
+
+  let sections;
+  try {
+    sections = await loaderApi.fetchSections(CONCH_PY3S_URL);
+  } catch (err) {
+    console.warn('Ornate Golden Conch .py3s fetch note:', err);
+    return;
+  }
+
+  // A. แยก Section 2 (Solid GLB Hitbox & Mesh) จากไฟล์ .py3s เดียวกัน
+  const solidTask = loaderApi
+    .parseGlbBuffer(sections.glbBuffer, CONCH_PY3S_URL)
+    .then((colModel) => {
       colModel.traverse((child) => {
         if (child.isMesh) {
           child.material = goldMaterial;
@@ -129,75 +140,60 @@ if (typeof THREE.GLTFLoader !== 'undefined') {
         }
       });
       colModel.scale.setScalar(CONCH_SCALE);
-      // จัดกึ่งกลางแกน Y ของ Collider (0.2448) ให้ซ้อนทับ 1:1 กับจุด 3DGS Splat
+      // จัดกึ่งกลางแกน Y ของ Section 2 GLB (0.2448) ให้ซ้อนทับ 1:1 กับ 3DGS Splat
       colModel.position.set(0, -0.2448 * CONCH_SCALE, 0);
       conchColliderGroup.add(colModel);
-      console.log('🛡️ Ornate Golden Conch 1:1 Collision Hitbox (50,989 tris) ready!');
-    },
-    undefined,
-    (err) => {
+      console.log('🛡️ Ornate Golden Conch 1:1 Hitbox loaded directly from .py3s!');
+    })
+    .catch((err) => {
       console.warn('Ornate Golden Conch Collider load note:', err);
-    }
-  );
-}
-
-// B. โหลด Real 3DGS Gaussian Splatting (261,005 Splats จาก ornate-golden-conch.py3s)
-const G3D = window['Gaussian Splats 3D'] || window.GaussianSplats3D;
-let conchSplatViewer = null;
-
-async function mountRealGoldenConchSplat() {
-  if (!G3D || !G3D.DropInViewer) {
-    console.warn('GaussianSplats3D DropInViewer unavailable, showing wireframe fallback.');
-    conchColliderGroup.visible = true;
-    return;
-  }
-  try {
-    const resp = await fetch('assets/models/ornate_golden_conch.splatgz?v=20261128_full');
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-
-    let splatBuffer;
-    if (typeof DecompressionStream !== 'undefined' && resp.body) {
-      const ds = new DecompressionStream('gzip');
-      const decompressedResp = new Response(resp.body.pipeThrough(ds));
-      splatBuffer = await decompressedResp.arrayBuffer();
-    } else {
-      throw new Error('DecompressionStream unsupported');
-    }
-
-    const blob = new Blob([splatBuffer], { type: 'application/octet-stream' });
-    const blobUrl = URL.createObjectURL(blob);
-
-    conchSplatViewer = new G3D.DropInViewer({
-      sharedMemoryForWorkers: typeof SharedArrayBuffer !== 'undefined',
-      gpuAcceleratedSort: false,
-      integerBasedSort: true,
-      antialiased: true,
-      focalAdjustment: 1.0
-    });
-    conchSplatViewer.renderOrder = 20;
-    if (conchSplatViewer.callbackMesh) conchSplatViewer.callbackMesh.renderOrder = 19;
-    mainGroup.add(conchSplatViewer);
-
-    await conchSplatViewer.addSplatScene(blobUrl, {
-      format: G3D.SceneFormat.Splat,
-      splatAlphaRemovalThreshold: 12,
-      scale: [CONCH_SCALE, CONCH_SCALE, CONCH_SCALE],
-      showLoadingUI: false
     });
 
-    if (conchSplatViewer.splatMesh) {
-      conchSplatViewer.splatMesh.renderOrder = 20;
+  // B. ถอดรหัส Section 1 (SPZ v4) เป็น Real 3DGS บนแท่นบูชา
+  const splatTask = (async () => {
+    if (!G3D || !G3D.DropInViewer) {
+      console.warn('GaussianSplats3D DropInViewer unavailable, showing wireframe fallback.');
+      conchColliderGroup.visible = true;
+      return;
     }
+    try {
+      const splatBuffer = await loaderApi.decodeSpzToSplatBuffer(sections.spzBytes, {
+        groundY: false,
+        maxSplats: 90000
+      });
+      const blob = new Blob([splatBuffer], { type: 'application/octet-stream' });
+      const blobUrl = URL.createObjectURL(blob);
 
-    URL.revokeObjectURL(blobUrl);
-    console.log('🐚✨ Ornate Golden Conch Real 3DGS Splat (261k splats) mounted on pedestal!');
-  } catch (err) {
-    console.warn('Ornate Golden Conch 3DGS load note:', err);
-    conchColliderGroup.visible = true;
-    goldMaterial.wireframe = false;
+      conchSplatViewer = loaderApi.createSplatViewer(G3D);
+      mainGroup.add(conchSplatViewer);
+
+      try {
+        await conchSplatViewer.addSplatScene(blobUrl, {
+          format: G3D.SceneFormat.Splat,
+          splatAlphaRemovalThreshold: 12,
+          scale: [CONCH_SCALE, CONCH_SCALE, CONCH_SCALE],
+          showLoadingUI: false
+        });
+        if (conchSplatViewer.splatMesh) {
+          conchSplatViewer.splatMesh.renderOrder = 20;
+        }
+        console.log('🐚✨ Ornate Golden Conch Real 3DGS Splat loaded directly from .py3s!');
+      } finally {
+        URL.revokeObjectURL(blobUrl);
+      }
+    } catch (err) {
+      console.warn('Ornate Golden Conch 3DGS load note:', err);
+      conchColliderGroup.visible = true;
+      goldMaterial.wireframe = false;
+    }
+  })();
+
+  await Promise.all([solidTask, splatTask]);
+  if (typeof loaderApi.releaseSections === 'function') {
+    loaderApi.releaseSections(CONCH_PY3S_URL);
   }
 }
-mountRealGoldenConchSplat();
+mountRealGoldenConchFromPy3s();
 
 // Soft Radial Glow Texture สำหรับละอองออร่าทองคำรอบหอยสังข์
 let conchGlowTexture = null;
@@ -249,8 +245,13 @@ const auraMat = new THREE.PointsMaterial({
   blending: THREE.AdditiveBlending
 });
 const auraPoints = new THREE.Points(auraGeo, auraMat);
-auraPoints.renderOrder = 22;
+auraPoints.renderOrder = 20;
 particleCloud.add(auraPoints);
+
+window.getSacredConchSplatTarget = function () {
+  if (!conchSplatViewer || !mainGroup || !mainGroup.visible) return null;
+  return { viewer: conchSplatViewer, auraPoints, worldPosObj: mainGroup };
+};
 
 // Studio Action Toggles
 function toggleGoldenForm() {

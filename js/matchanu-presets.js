@@ -1,13 +1,391 @@
 // =============================================================================
-// PYGRASSREAL SANGTHONG - MATCHANU PRESET 3DGS & 3MF MESH GENERATORS
-// Procedural Builders for Conch, Matchanu Statue, Celestial Lotus, Crystal
+// PYGRASSREAL SANGTHONG - DIRECT .PY3S PRESET LOADER (3DGS SPZ v4 + SOLID GLB)
+// Loads all 4 Royal Thai models directly from single unified .py3s containers:
+//   1. thai-gold-carved-bench   (bench)
+//   2. thai-lotus-bowl          (lotus_bowl)
+//   3. thai-royal-carriage      (carriage)
+//   4. ornate-golden-lotus-stele (lotus_stele)
 // =============================================================================
 (function () {
-  const sharedModelAssetCache = {};
+  const ASSET_VERSION = '20261130_opt_v5';
+  const SH_C0 = 0.28209479177387814;
+  const MAX_RENDER_SPLATS = 75000;
+  const PY3S_HEADER_BYTES = 128;
 
-  /**
-   * Builds an additive Gaussian-style Points cloud from raw float/array buffers.
-   */
+  const PRESET_CATALOG = {
+    bench: {
+      id: 'bench',
+      slug: 'thai-gold-carved-bench',
+      name: 'Thai Gold Carved Bench',
+      shortLabel: 'Gold Bench',
+      icon: '🪑',
+      scale: 2.35,
+      centerY: 0.4195,
+      boxSize: [1.06, 1.98, 2.40],
+      py3sFile: 'assets/models/thai-gold-carved-bench.py3s'
+    },
+    lotus_bowl: {
+      id: 'lotus_bowl',
+      slug: 'thai-lotus-bowl',
+      name: 'Thai Golden Lotus Bowl',
+      shortLabel: 'Lotus Bowl',
+      icon: '🪷',
+      scale: 2.25,
+      centerY: 0.3831,
+      boxSize: [2.28, 1.72, 2.30],
+      py3sFile: 'assets/models/thai-lotus-bowl.py3s'
+    },
+    carriage: {
+      id: 'carriage',
+      slug: 'thai-royal-carriage',
+      name: 'Thai Royal Carriage',
+      shortLabel: 'Royal Carriage',
+      icon: '👑',
+      scale: 2.55,
+      centerY: 0.4101,
+      boxSize: [2.62, 2.09, 1.42],
+      py3sFile: 'assets/models/thai-royal-carriage.py3s'
+    },
+    lotus_stele: {
+      id: 'lotus_stele',
+      slug: 'ornate-golden-lotus-stele',
+      name: 'Ornate Golden Lotus Stele',
+      shortLabel: 'Lotus Stele',
+      icon: '🗿',
+      scale: 2.35,
+      centerY: 0.5098,
+      boxSize: [1.26, 2.40, 2.38],
+      py3sFile: 'assets/models/ornate-golden-lotus-stele.py3s'
+    }
+  };
+
+  // Backwards-compatible aliases if old callers pass legacy keys
+  const LEGACY_TYPE_ALIASES = {
+    conch: 'bench',
+    matchanu: 'lotus_bowl',
+    lotus: 'carriage',
+    crystal: 'lotus_stele'
+  };
+
+  function resolveConfig(type) {
+    const key = LEGACY_TYPE_ALIASES[type] || type;
+    return PRESET_CATALOG[key] || PRESET_CATALOG.bench;
+  }
+
+  // Shared in-memory caches so summoning duplicates is instant without pinning raw .py3s buffers
+  let spzModulePromise = null;
+  let sharedGltfLoader = null;
+  const py3sSectionsPromises = {};
+  const splatBufferPromises = {};
+  const glbScenePromises = {};
+
+  function getSpzModule() {
+    if (!spzModulePromise) {
+      const spzUrl = new URL(`js/libs/spz.js?v=${ASSET_VERSION}`, window.location.href).href;
+      spzModulePromise = import(spzUrl)
+        .then((mod) => mod.default())
+        .catch((err) => {
+          spzModulePromise = null;
+          throw err;
+        });
+    }
+    return spzModulePromise;
+  }
+
+  function getSharedGltfLoader() {
+    if (sharedGltfLoader) return sharedGltfLoader;
+    if (typeof THREE.GLTFLoader !== 'function') return null;
+    const loader = new THREE.GLTFLoader();
+    if (typeof THREE.DRACOLoader === 'function') {
+      const draco = new THREE.DRACOLoader();
+      draco.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.4.3/');
+      loader.setDRACOLoader(draco);
+    }
+    sharedGltfLoader = loader;
+    return sharedGltfLoader;
+  }
+
+  function fetchPy3sSectionsByUrl(url) {
+    if (!py3sSectionsPromises[url]) {
+      py3sSectionsPromises[url] = (async () => {
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+        const buffer = await resp.arrayBuffer();
+        if (buffer.byteLength < PY3S_HEADER_BYTES) {
+          throw new Error(`Invalid .py3s file size (${buffer.byteLength} bytes) for ${url}`);
+        }
+        const view = new DataView(buffer);
+        const magic = String.fromCharCode(
+          view.getUint8(0),
+          view.getUint8(1),
+          view.getUint8(2),
+          view.getUint8(3)
+        );
+        if (magic !== 'PY3S') {
+          throw new Error(`Invalid .py3s magic header "${magic}" for ${url}`);
+        }
+        const s1Off = view.getUint32(16, true);
+        const s1Len = view.getUint32(24, true);
+        const s2Off = view.getUint32(32, true);
+        const s2Len = view.getUint32(40, true);
+        return {
+          spzBytes: new Uint8Array(buffer, s1Off, s1Len),
+          glbBuffer: buffer.slice(s2Off, s2Off + s2Len)
+        };
+      })().catch((err) => {
+        delete py3sSectionsPromises[url];
+        throw err;
+      });
+    }
+    return py3sSectionsPromises[url];
+  }
+
+  function releaseRawSections(url) {
+    if (py3sSectionsPromises[url]) {
+      delete py3sSectionsPromises[url];
+    }
+  }
+
+  function decodeSpzToSplatBuffer(spz, spzBytes, options = {}) {
+    const groundY = options.groundY !== false;
+    const maxSplats = options.maxSplats || MAX_RENDER_SPLATS;
+    const cloud = spz.loadSpzFromBuffer(spzBytes, { to: spz.CoordinateSystem.RDF });
+    const n = cloud.numPoints || 0;
+    if (n === 0) throw new Error('SPZ decoded with 0 points');
+
+    const pos = cloud.positions;
+    const sca = cloud.scales;
+    const rot = cloud.rotations;
+    const alp = cloud.alphas;
+    const col = cloud.colors;
+
+    // Single pre-allocated Int32Array avoids repeated JS array reallocations for 262k splats
+    const validBuf = new Int32Array(n);
+    let validCount = 0;
+    for (let i = 0; i < n; i++) {
+      const alphaByte = Math.round((1 / (1 + Math.exp(-alp[i]))) * 255);
+      if (alphaByte >= 6) validBuf[validCount++] = i;
+    }
+
+    const keepCount = Math.min(validCount, maxSplats);
+    const keepBuf = validCount > maxSplats ? new Int32Array(maxSplats) : validBuf.subarray(0, validCount);
+    let scaleBoost = 1;
+    if (validCount > maxSplats) {
+      const step = validCount / maxSplats;
+      for (let i = 0; i < maxSplats; i++) {
+        keepBuf[i] = validBuf[Math.floor(i * step)];
+      }
+      scaleBoost = Math.sqrt(validCount / maxSplats);
+    }
+
+    let minX = Infinity, maxX = -Infinity;
+    let minY = Infinity, maxY = -Infinity;
+    let minZ = Infinity, maxZ = -Infinity;
+    for (let k = 0; k < keepCount; k++) {
+      const p3 = keepBuf[k] * 3;
+      const x = pos[p3];
+      const y = pos[p3 + 1];
+      const z = pos[p3 + 2];
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z;
+      if (z > maxZ) maxZ = z;
+    }
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const baseY = groundY ? minY : (minY + maxY) * 0.5;
+
+    const out = new ArrayBuffer(keepCount * 32);
+    const dv = new DataView(out);
+    const u8 = new Uint8Array(out);
+    const clampU8 = (v) => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
+
+    for (let k = 0; k < keepCount; k++) {
+      const idx = keepBuf[k];
+      const p3 = idx * 3;
+      const p4 = idx * 4;
+      const b = k * 32;
+
+      dv.setFloat32(b, pos[p3] - cx, true);
+      dv.setFloat32(b + 4, pos[p3 + 1] - baseY, true);
+      dv.setFloat32(b + 8, pos[p3 + 2] - cz, true);
+
+      dv.setFloat32(b + 12, Math.exp(sca[p3]) * scaleBoost, true);
+      dv.setFloat32(b + 16, Math.exp(sca[p3 + 1]) * scaleBoost, true);
+      dv.setFloat32(b + 20, Math.exp(sca[p3 + 2]) * scaleBoost, true);
+
+      u8[b + 24] = clampU8(Math.round((0.5 + SH_C0 * col[p3]) * 255));
+      u8[b + 25] = clampU8(Math.round((0.5 + SH_C0 * col[p3 + 1]) * 255));
+      u8[b + 26] = clampU8(Math.round((0.5 + SH_C0 * col[p3 + 2]) * 255));
+      u8[b + 27] = clampU8(Math.round((1 / (1 + Math.exp(-alp[idx]))) * 255));
+
+      u8[b + 28] = clampU8(Math.round(rot[p4 + 3] * 128 + 128));
+      u8[b + 29] = clampU8(Math.round(rot[p4] * 128 + 128));
+      u8[b + 30] = clampU8(Math.round(rot[p4 + 1] * 128 + 128));
+      u8[b + 31] = clampU8(Math.round(rot[p4 + 2] * 128 + 128));
+    }
+
+    if (typeof options.onThumbnail === 'function' && typeof document !== 'undefined') {
+      try {
+        const thumbUrl = renderSplatThumbnailDataUrl(
+          dv,
+          u8,
+          keepCount,
+          maxX - minX,
+          maxY - minY,
+          maxZ - minZ,
+          (minY - baseY + maxY - baseY) * 0.5
+        );
+        if (thumbUrl) options.onThumbnail(thumbUrl);
+      } catch (_) {}
+    }
+
+    return out;
+  }
+
+  function renderSplatThumbnailDataUrl(dv, u8, keepCount, spanX, spanY, spanZ, midY) {
+    const size = 88;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    const grad = ctx.createRadialGradient(size * 0.4, size * 0.35, 4, size * 0.5, size * 0.5, size * 0.72);
+    grad.addColorStop(0, '#1e293b');
+    grad.addColorStop(1, '#0b1120');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    const maxSample = 3600;
+    const step = Math.max(1, Math.floor(keepCount / maxSample));
+    const yaw = 0.65;
+    const pitch = 0.32;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const extent = Math.max(spanX, spanY, spanZ, 0.01);
+    const pxScale = (size * 0.74) / extent;
+    const pts = [];
+
+    for (let k = 0; k < keepCount; k += step) {
+      const b = k * 32;
+      const x = dv.getFloat32(b, true);
+      const y = dv.getFloat32(b + 4, true) - midY;
+      const z = dv.getFloat32(b + 8, true);
+      const rx = x * cosY - z * sinY;
+      const rz = x * sinY + z * cosY;
+      const ry = y * cosP - rz * sinP;
+      const depth = y * sinP + rz * cosP;
+      pts.push({
+        sx: size * 0.5 + rx * pxScale,
+        sy: size * 0.52 - ry * pxScale,
+        depth,
+        r: u8[b + 24],
+        g: u8[b + 25],
+        bl: u8[b + 26]
+      });
+    }
+
+    pts.sort((a, b) => a.depth - b.depth);
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      ctx.fillStyle = `rgb(${p.r},${p.g},${p.bl})`;
+      ctx.fillRect(p.sx - 1.1, p.sy - 1.1, 2.3, 2.3);
+    }
+    return c.toDataURL('image/png');
+  }
+
+  function parseGlbArrayBuffer(glbBuffer, sourceLabel = '.py3s') {
+    const loader = getSharedGltfLoader();
+    if (!loader) return Promise.reject(new Error('GLTFLoader unavailable'));
+    return new Promise((resolve, reject) => {
+      loader.parse(
+        glbBuffer,
+        '',
+        (gltf) => {
+          gltf.scene.traverse((child) => {
+            if (child.isMesh && child.geometry) {
+              child.geometry.userData.isSharedResource = true;
+            }
+          });
+          resolve(gltf.scene);
+        },
+        (err) => reject(err || new Error(`Failed to parse GLB inside ${sourceLabel}`))
+      );
+    });
+  }
+
+  function loadPresetFromPy3sOnce(cfg) {
+    const url = `${cfg.py3sFile}?v=${ASSET_VERSION}`;
+    if (!splatBufferPromises[cfg.id] || !glbScenePromises[cfg.id]) {
+      const sectionsPromise = fetchPy3sSectionsByUrl(url);
+      if (!splatBufferPromises[cfg.id]) {
+        splatBufferPromises[cfg.id] = Promise.all([sectionsPromise, getSpzModule()])
+          .then(([{ spzBytes }, spz]) =>
+            decodeSpzToSplatBuffer(spz, spzBytes, {
+              groundY: true,
+              onThumbnail: (dataUrl) => {
+                cfg.thumbnailUrl = dataUrl;
+                if (Array.isArray(window.placedItemsList)) {
+                  window.placedItemsList.forEach((it) => {
+                    if (it && it.type === cfg.id && !it.thumbnailUrl) {
+                      it.thumbnailUrl = dataUrl;
+                    }
+                  });
+                }
+                if (typeof window.renderPlacedItemsModal === 'function') {
+                  window.renderPlacedItemsModal();
+                }
+              }
+            })
+          )
+          .catch((err) => {
+            delete splatBufferPromises[cfg.id];
+            throw err;
+          });
+      }
+      if (!glbScenePromises[cfg.id]) {
+        glbScenePromises[cfg.id] = sectionsPromise
+          .then(({ glbBuffer }) => parseGlbArrayBuffer(glbBuffer, cfg.py3sFile))
+          .catch((err) => {
+            delete glbScenePromises[cfg.id];
+            throw err;
+          });
+      }
+      // Release the raw ~5 MB .py3s ArrayBuffer once both outputs finish decoding
+      Promise.allSettled([splatBufferPromises[cfg.id], glbScenePromises[cfg.id]]).then(() => {
+        releaseRawSections(url);
+      });
+    }
+  }
+
+  function fetchSplatArrayBuffer(cfg) {
+    loadPresetFromPy3sOnce(cfg);
+    return splatBufferPromises[cfg.id];
+  }
+
+  function loadSharedGlbScene(cfg) {
+    loadPresetFromPy3sOnce(cfg);
+    return glbScenePromises[cfg.id];
+  }
+
+  function createOptimizedSplatViewer(G3D) {
+    const viewer = new G3D.DropInViewer({
+      sharedMemoryForWorkers: typeof SharedArrayBuffer !== 'undefined',
+      gpuAcceleratedSort: false,
+      integerBasedSort: true,
+      halfPrecisionCovariancesOnGPU: true,
+      sphericalHarmonicsDegree: 0,
+      antialiased: false,
+      focalAdjustment: 1.0
+    });
+    viewer.renderOrder = 20;
+    if (viewer.callbackMesh) viewer.callbackMesh.renderOrder = 19;
+    return viewer;
+  }
+
   function buildSplatPoints(positions, colors, size = 0.052, opacity = 0.9) {
     const splatGeo = new THREE.BufferGeometry();
     splatGeo.setAttribute(
@@ -28,276 +406,201 @@
     return { splatGeo, splatMat, points: new THREE.Points(splatGeo, splatMat) };
   }
 
-  // [Type 1] Sacred Conch (Cached Shared Geometries)
+  // Fallback shimmer point cloud shown briefly while the 260k DropInViewer hydrates
+  function createHydratingShimmerPoints(cfg) {
+    const count = 900;
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const [bw, bh, bd] = cfg.boxSize;
+    const c1 = new THREE.Color(0xfde047);
+    const c2 = new THREE.Color(0xf59e0b);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * bw * 0.7;
+      pos[i * 3 + 1] = Math.random() * bh * 0.9 + 0.08;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * bd * 0.7;
+      const c = i % 2 === 0 ? c1 : c2;
+      col[i * 3] = c.r;
+      col[i * 3 + 1] = c.g;
+      col[i * 3 + 2] = c.b;
+    }
+    return buildSplatPoints(pos, col, 0.06, 0.75).points;
+  }
+
+  function extractShapeFootprintFromScene(sceneObj, scale) {
+    const cellSize = 0.28;
+    const sc = scale || 1;
+    const cellAccum = new Map();
+    const v = new THREE.Vector3();
+
+    sceneObj.updateMatrixWorld(true);
+    sceneObj.traverse((child) => {
+      if (!child.isMesh || !child.geometry || !child.geometry.attributes || !child.geometry.attributes.position) return;
+      const pos = child.geometry.attributes.position;
+      const stride = Math.max(1, Math.floor(pos.count / 12000));
+      for (let i = 0; i < pos.count; i += stride) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(child.matrixWorld);
+        if (v.y < -0.05) continue;
+        const wx = v.x * sc;
+        const wy = v.y * sc;
+        const wz = v.z * sc;
+        const gx = Math.round(wx / cellSize);
+        const gz = Math.round(wz / cellSize);
+        const key = `${gx},${gz}`;
+        let acc = cellAccum.get(key);
+        if (!acc) {
+          acc = { sumX: 0, sumZ: 0, maxY: wy, count: 0 };
+          cellAccum.set(key, acc);
+        } else if (wy > acc.maxY) {
+          acc.maxY = wy;
+        }
+        acc.sumX += wx;
+        acc.sumZ += wz;
+        acc.count++;
+      }
+    });
+
+    const points = [];
+    const r = cellSize * 0.62;
+    cellAccum.forEach((acc) => {
+      points.push({ x: acc.sumX / acc.count, z: acc.sumZ / acc.count, r, maxY: acc.maxY });
+    });
+    return points;
+  }
+
+  function cloneSolidGlbForInstance(sharedScene, cfg) {
+    const cloned = sharedScene.clone(true);
+    cloned.scale.setScalar(cfg.scale);
+    cloned.position.set(0, 0, 0);
+    cloned.traverse((child) => {
+      if (child.isMesh) {
+        child.castShadow = true;
+        child.receiveShadow = true;
+        if (child.material) {
+          child.material = child.material.clone();
+        }
+      }
+    });
+    return cloned;
+  }
+
+  function createPy3sBundle(type) {
+    const cfg = resolveConfig(type);
+    const [bw, bh, bd] = cfg.boxSize;
+
+    // 1. Real 3DGS Splat Container (hydrated asynchronously with GaussianSplats3D.DropInViewer)
+    const splatsGroup = new THREE.Group();
+    splatsGroup.userData.isRealPy3s = true;
+    splatsGroup.userData.presetId = cfg.id;
+    const shimmerPlaceholder = createHydratingShimmerPoints(cfg);
+    splatsGroup.add(shimmerPlaceholder);
+
+    const G3D = window['Gaussian Splats 3D'] || window.GaussianSplats3D;
+    if (G3D && G3D.DropInViewer) {
+      fetchSplatArrayBuffer(cfg)
+        .then(async (splatBuffer) => {
+          const blob = new Blob([splatBuffer], { type: 'application/octet-stream' });
+          const blobUrl = URL.createObjectURL(blob);
+          const viewer = createOptimizedSplatViewer(G3D);
+          splatsGroup.add(viewer);
+
+          try {
+            await viewer.addSplatScene(blobUrl, {
+              format: G3D.SceneFormat.Splat,
+              splatAlphaRemovalThreshold: 12,
+              position: [0, 0, 0],
+              scale: [cfg.scale, cfg.scale, cfg.scale],
+              showLoadingUI: false
+            });
+            if (viewer.splatMesh) {
+              viewer.splatMesh.renderOrder = 20;
+            }
+            splatsGroup.remove(shimmerPlaceholder);
+            if (shimmerPlaceholder.geometry) shimmerPlaceholder.geometry.dispose();
+            if (shimmerPlaceholder.material) shimmerPlaceholder.material.dispose();
+          } finally {
+            URL.revokeObjectURL(blobUrl);
+          }
+        })
+        .catch((err) => {
+          console.warn(`[MatchanuPresets] 3DGS load note for ${cfg.slug}:`, err);
+        });
+    }
+
+    // 2. Real Solid Watertight GLB Container (from .py3s Section 2)
+    const solidGroup = new THREE.Group();
+    solidGroup.userData.presetId = cfg.id;
+    const solidPlaceholder = new THREE.Mesh(
+      new THREE.BoxGeometry(bw * 0.72, bh * 0.85, bd * 0.72),
+      new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        metalness: 0.7,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.5
+      })
+    );
+    solidPlaceholder.position.y = bh * 0.45;
+    solidGroup.add(solidPlaceholder);
+
+    loadSharedGlbScene(cfg)
+      .then((sharedScene) => {
+        if (!sharedScene.userData.shapeFootprint) {
+          sharedScene.userData.shapeFootprint = extractShapeFootprintFromScene(sharedScene, cfg.scale);
+        }
+        solidGroup.userData.shapeFootprint = sharedScene.userData.shapeFootprint;
+        const solidModel = cloneSolidGlbForInstance(sharedScene, cfg);
+        solidGroup.remove(solidPlaceholder);
+        if (solidPlaceholder.geometry) solidPlaceholder.geometry.dispose();
+        if (solidPlaceholder.material) solidPlaceholder.material.dispose();
+        solidGroup.add(solidModel);
+        if (typeof solidGroup.userData.onLoaded === 'function') {
+          solidGroup.userData.onLoaded();
+        }
+      })
+      .catch((err) => {
+        console.warn(`[MatchanuPresets] Solid GLB load note for ${cfg.slug}:`, err);
+      });
+
+    // 3. Dehydrated Seed Bounding Preview (used only in 'seed' mode, hidden in View Collision)
+    const seed = new THREE.Mesh(
+      new THREE.BoxGeometry(bw, bh, bd),
+      new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.7
+      })
+    );
+    seed.position.y = bh * 0.5;
+
+    return { splats: splatsGroup, solid: solidGroup, seed };
+  }
+
+  // Procedural Conch fallback used only if an external image fails CORS pixel-read in Slot E
   function createConchMeshes() {
-    if (!sharedModelAssetCache.conch) {
-      const splatCount = 4500;
-      const pos = new Float32Array(splatCount * 3);
-      const col = new Float32Array(splatCount * 3);
-
-      const c1 = new THREE.Color(0x38bdf8);
-      const c2 = new THREE.Color(0xa855f7);
-      const c3 = new THREE.Color(0xffd700);
-      const tmpC = new THREE.Color();
-
-      for (let i = 0; i < splatCount; i++) {
-        const u = Math.random() * Math.PI * 2;
-        const r = 0.85 + 0.25 * Math.cos(2 * u);
-        const x = r * Math.cos(3 * u) + (Math.random() - 0.5) * 0.09;
-        const y = 0.45 * Math.sin(2 * u) + (Math.random() - 0.5) * 0.09;
-        const z = r * Math.sin(3 * u) + (Math.random() - 0.5) * 0.09;
-
-        pos[i * 3] = x;
-        pos[i * 3 + 1] = y + 1.1;
-        pos[i * 3 + 2] = z;
-
-        const t = (x + 1.2) / 2.4;
-        if (t < 0.5) tmpC.copy(c1).lerp(c2, t * 2);
-        else tmpC.copy(c2).lerp(c3, (t - 0.5) * 2);
-        col[i * 3] = tmpC.r;
-        col[i * 3 + 1] = tmpC.g;
-        col[i * 3 + 2] = tmpC.b;
-      }
-
-      const { splatGeo, splatMat } = buildSplatPoints(pos, col, 0.052, 0.88);
-      splatGeo.userData.isSharedResource = true;
-      splatMat.userData.isSharedResource = true;
-
-      const solidGeo = new THREE.TorusKnotGeometry(0.72, 0.25, 64, 16, 2, 5);
-      solidGeo.userData.isSharedResource = true;
-      const seedGeo = new THREE.BoxGeometry(2.0, 1.4, 2.0);
-      seedGeo.userData.isSharedResource = true;
-      const seedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.7 });
-      seedMat.userData.isSharedResource = true;
-
-      sharedModelAssetCache.conch = { splatGeo, splatMat, solidGeo, seedGeo, seedMat };
-    }
-
-    const cache = sharedModelAssetCache.conch;
-    const splats = new THREE.Points(cache.splatGeo, cache.splatMat);
-    const solidMat = new THREE.MeshStandardMaterial({
-      color: 0xffd700,
-      metalness: 0.92,
-      roughness: 0.18,
-      wireframe: false
-    });
-    const solid = new THREE.Mesh(cache.solidGeo, solidMat);
-    solid.position.y = 1.1;
-    solid.castShadow = true;
-
-    const seed = new THREE.Mesh(cache.seedGeo, cache.seedMat);
-    seed.position.y = 1.1;
-
-    return { splats, solid, seed };
+    return createPy3sBundle('bench');
   }
 
-  // [Type 2] Matchanu Idol (White fur + Mermaid fin + Golden Chada)
-  function createMatchanuMeshes() {
-    const groupSolid = new THREE.Group();
-    groupSolid.position.y = 0.9;
-
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.35,
-      metalness: 0.2
-    });
-    const goldMat = new THREE.MeshStandardMaterial({
-      color: 0xffd700,
-      metalness: 0.95,
-      roughness: 0.15
-    });
-
-    const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.12, 0.9, 16), bodyMat);
-    tailMesh.rotation.z = 0.35;
-    tailMesh.position.set(-0.15, 0.1, 0);
-    groupSolid.add(tailMesh);
-
-    const finMesh = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.5, 4), goldMat);
-    finMesh.rotation.z = Math.PI - 0.4;
-    finMesh.position.set(-0.35, -0.3, 0);
-    groupSolid.add(finMesh);
-
-    const torsoMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.35), bodyMat);
-    torsoMesh.position.set(0, 0.7, 0);
-    groupSolid.add(torsoMesh);
-
-    const necklaceMesh = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 32), goldMat);
-    necklaceMesh.rotation.x = Math.PI / 2;
-    necklaceMesh.position.set(0, 0.98, 0);
-    groupSolid.add(necklaceMesh);
-
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), bodyMat);
-    headMesh.position.set(0, 1.25, 0);
-    groupSolid.add(headMesh);
-
-    const crownMesh = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.6, 16), goldMat);
-    crownMesh.position.set(0, 1.62, 0);
-    groupSolid.add(crownMesh);
-
-    const shaftMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.9, 8), goldMat);
-    shaftMesh.position.set(0.42, 0.85, 0.15);
-    shaftMesh.rotation.z = -0.15;
-    groupSolid.add(shaftMesh);
-
-    const headTrident = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), goldMat);
-    headTrident.position.set(0.56, 1.82, 0.15);
-    groupSolid.add(headTrident);
-
-    const splatCount = 4500;
-    const pos = new Float32Array(splatCount * 3);
-    const col = new Float32Array(splatCount * 3);
-    const cWhite = new THREE.Color(0xf1f5f9);
-    const cGold = new THREE.Color(0xffd700);
-    const cBlue = new THREE.Color(0x38bdf8);
-
-    for (let i = 0; i < splatCount; i++) {
-      const h = Math.random() * 2.1;
-      const angle = Math.random() * Math.PI * 2;
-      const rad = (0.28 + (1.0 - Math.abs(h - 1.0) * 0.45) * 0.22) * Math.sqrt(Math.random());
-
-      pos[i * 3] = rad * Math.cos(angle);
-      pos[i * 3 + 1] = h + 0.7;
-      pos[i * 3 + 2] = rad * Math.sin(angle);
-
-      const t = h / 2.1;
-      const c = t > 0.7 ? cGold : (t > 0.3 ? cWhite : cBlue);
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-
-    const { points: splats } = buildSplatPoints(pos, col, 0.052, 0.9);
-    const seed = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 2.4, 1.4),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.7 })
-    );
-    seed.position.y = 1.7;
-
-    return { splats, solid: groupSolid, seed };
-  }
-
-  // [Type 3] Celestial Lotus (3-tier lotus petals)
-  function createLotusMeshes() {
-    const groupSolid = new THREE.Group();
-    groupSolid.position.y = 0.8;
-
-    const pinkMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.3, metalness: 0.1 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.2, metalness: 0.9 });
-    const greenMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.4 });
-
-    const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.18, 0.2, 16), goldMat);
-    pod.position.y = 0.2;
-    groupSolid.add(pod);
-
-    const tiers = [
-      { count: 6, radius: 0.42, tilt: 0.35, scale: 0.8, mat: pinkMat },
-      { count: 8, radius: 0.72, tilt: 0.65, scale: 1.0, mat: pinkMat },
-      { count: 10, radius: 1.05, tilt: 0.95, scale: 1.2, mat: greenMat }
-    ];
-
-    tiers.forEach((t, tidx) => {
-      for (let i = 0; i < t.count; i++) {
-        const a = (i / t.count) * Math.PI * 2;
-        const petalGeo = new THREE.ConeGeometry(0.22 * t.scale, 0.7 * t.scale, 5);
-        const petal = new THREE.Mesh(petalGeo, t.mat);
-        petal.position.set(Math.cos(a) * t.radius, 0.1 - tidx * 0.06, Math.sin(a) * t.radius);
-        petal.rotation.x = Math.sin(a) * t.tilt;
-        petal.rotation.z = -Math.cos(a) * t.tilt;
-        groupSolid.add(petal);
-      }
-    });
-
-    const splatCount = 4000;
-    const pos = new Float32Array(splatCount * 3);
-    const col = new Float32Array(splatCount * 3);
-    const cPink = new THREE.Color(0xf472b6);
-    const cGold = new THREE.Color(0xffd700);
-
-    for (let i = 0; i < splatCount; i++) {
-      const u = Math.random() * Math.PI * 2;
-      const r = Math.pow(Math.random(), 0.6) * 1.35;
-      const y = 0.1 + Math.sin(r * 2.5) * 0.4 + (Math.random() - 0.5) * 0.1;
-      pos[i * 3] = r * Math.cos(u);
-      pos[i * 3 + 1] = y + 0.8;
-      pos[i * 3 + 2] = r * Math.sin(u);
-
-      const c = r < 0.35 ? cGold : cPink;
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-
-    const { points: splats } = buildSplatPoints(pos, col, 0.052, 0.88);
-    const seed = new THREE.Mesh(
-      new THREE.BoxGeometry(2.4, 1.2, 2.4),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.7 })
-    );
-    seed.position.y = 1.0;
-
-    return { splats, solid: groupSolid, seed };
-  }
-
-  // [Type 4] Chindamani Crystal
-  function createCrystalMeshes() {
-    const geo = new THREE.IcosahedronGeometry(0.85, 0);
-    const solidMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      metalness: 0.85,
-      roughness: 0.1,
-      transparent: true,
-      opacity: 0.85
-    });
-    const solid = new THREE.Mesh(geo, solidMat);
-    solid.position.y = 1.2;
-
-    const splatCount = 3800;
-    const pos = new Float32Array(splatCount * 3);
-    const col = new Float32Array(splatCount * 3);
-    const c1 = new THREE.Color(0x38bdf8);
-    const c2 = new THREE.Color(0xa855f7);
-
-    for (let i = 0; i < splatCount; i++) {
-      const dir = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
-      const dist = 0.78 + Math.random() * 0.22;
-      pos[i * 3] = dir.x * dist;
-      pos[i * 3 + 1] = dir.y * dist + 1.2;
-      pos[i * 3 + 2] = dir.z * dist;
-
-      const c = Math.random() > 0.5 ? c1 : c2;
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-
-    const { points: splats } = buildSplatPoints(pos, col, 0.04, 0.9);
-    const seed = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.2, 0),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.7 })
-    );
-    seed.position.y = 1.2;
-
-    return { splats, solid, seed };
-  }
-
-  const PRESET_BUILDERS = {
-    conch: createConchMeshes,
-    matchanu: createMatchanuMeshes,
-    lotus: createLotusMeshes,
-    crystal: createCrystalMeshes
+  window.Py3sContainerLoader = {
+    fetchSections: fetchPy3sSectionsByUrl,
+    releaseSections: releaseRawSections,
+    createSplatViewer: createOptimizedSplatViewer,
+    async decodeSpzToSplatBuffer(spzBytes, options = {}) {
+      const spz = await getSpzModule();
+      return decodeSpzToSplatBuffer(spz, spzBytes, options);
+    },
+    parseGlbBuffer: parseGlbArrayBuffer
   };
 
   window.MatchanuPresets = {
+    extractShapeFootprint: extractShapeFootprintFromScene,
+    CATALOG: PRESET_CATALOG,
+    LEGACY_TYPE_ALIASES,
+    resolveConfig,
     createConchMeshes,
-    createMatchanuMeshes,
-    createLotusMeshes,
-    createCrystalMeshes,
     buildSplatPoints,
-    /**
-     * Builds the { splats, solid, seed } bundle for a named preset (defaults to conch).
-     */
     createByType(type) {
-      const builder = PRESET_BUILDERS[type] || createConchMeshes;
-      return builder();
+      return createPy3sBundle(type);
     }
   };
 })();

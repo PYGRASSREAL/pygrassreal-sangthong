@@ -55,4 +55,4 @@ Layer 4 (App Lifecycle)
 | `window.charPos`, `window.charGroup` | `character.js` | `matchanu-conjurer.js`, `ai-companion.js`, `wildlife.js` |
 | `showCharFloatingBubble`, `showMynaFloatingBubble` | `ai-companion.js` | `character.js`, `myna-chat-engine.js`, `image-bag-db.js`, `matchanu-*` |
 | `appendMynaMessage`, `bindIdolImageDragHandlers`, `escapeHtmlForMyna` | `myna-chat-engine.js` | `character.js`, `image-bag-db.js`, `matchanu-slot-e-api.js` |
-| `window.is3DActive`, `window.show3DLoader`, `window.hide3DLoader` | `timeline.js` / `app.js` | `matchanu-*`, `image-bag-db.js` |
+| `window.is3DActive` | `timeline.js` / `app.js` | `matchanu-*`, `image-bag-db.js` |

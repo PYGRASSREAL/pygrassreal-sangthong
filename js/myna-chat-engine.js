@@ -177,11 +177,12 @@ function talkMynaBird(query) {
       triggerMynaImageGeneration(cleanPrompt);
     }, 250);
     return;
-  } else if (lower.includes('summon') || lower.includes('conjure') || lower.includes('เสก') || lower.includes('model') || lower.includes('โมเดล') || lower.includes('matchanu') || lower.includes('มัจฉานุ')) {
-    let targetType = 'conch';
-    if (lower.includes('matchanu') || lower.includes('มัจฉานุ')) targetType = 'matchanu';
-    else if (lower.includes('lotus') || lower.includes('บัว')) targetType = 'lotus';
-    else if (lower.includes('crystal') || lower.includes('gem') || lower.includes('คริสตัล') || lower.includes('ผลึก')) targetType = 'crystal';
+  } else if (lower.includes('summon') || lower.includes('conjure') || lower.includes('เสก') || lower.includes('model') || lower.includes('โมเดล') || lower.includes('bench') || lower.includes('lotus') || lower.includes('carriage') || lower.includes('stele') || lower.includes('ตั่ง') || lower.includes('อ่างบัว') || lower.includes('ราชรถ') || lower.includes('เสา')) {
+    let targetType = 'bench';
+    if (lower.includes('bowl') || lower.includes('อ่าง')) targetType = 'lotus_bowl';
+    else if (lower.includes('carriage') || lower.includes('รถ')) targetType = 'carriage';
+    else if (lower.includes('stele') || lower.includes('pillar') || lower.includes('เสา')) targetType = 'lotus_stele';
+    else if (lower.includes('lotus') || lower.includes('บัว')) targetType = 'lotus_bowl';
 
     if (typeof summonMatchanuAtPlayer === 'function') {
       summonMatchanuAtPlayer(targetType);
@@ -273,10 +274,68 @@ function handleMynaSubmit(e) {
 function askMyna(promptText) {
   const input = document.getElementById('myna-input');
   if (input) {
-    input.value = promptText;
+    input.value = '';
   }
   talkMynaBird(promptText);
 }
+
+const RANDOM_ARTIFACT_PROMPTS = [
+  'Generate image of an ancient ornate Thai golden Chada royal crown',
+  'Generate image of an antique Ayutthaya bronze Naga temple candlestick',
+  'Generate image of an ancient carved jade lotus Chalice relic',
+  'Generate image of an antique gilded Siamese royal betel nut chest',
+  'Generate image of an ornate ancient bronze astrolabe with celestial rings',
+  'Generate image of an antique Sukhothai celadon dragon ceramic amphora',
+  'Generate image of an ancient embossed silver royal floral offering bowl',
+  'Generate image of an antique carved teakwood Garuda architectural finial',
+  'Generate image of an ornate ancient golden Thai Kinnari hanging lantern',
+  'Generate image of an antique khmer sandstone Guardian Lion miniature sculpture',
+  'Generate image of an ancient engraved golden brass ceremonial oil lamp',
+  'Generate image of an antique inlaid mother-of-pearl royal treasure coffer'
+];
+let lastRandomArtifactIdx = -1;
+
+function suggestRandomArtifactPrompt() {
+  let idx = Math.floor(Math.random() * RANDOM_ARTIFACT_PROMPTS.length);
+  if (idx === lastRandomArtifactIdx && RANDOM_ARTIFACT_PROMPTS.length > 1) {
+    idx = (idx + 1) % RANDOM_ARTIFACT_PROMPTS.length;
+  }
+  lastRandomArtifactIdx = idx;
+  const prompt = RANDOM_ARTIFACT_PROMPTS[idx];
+  const input = document.getElementById('myna-input');
+  if (input) {
+    input.value = prompt;
+    input.focus();
+  }
+  const label = document.getElementById('myna-random-prompt-label');
+  if (label) {
+    label.innerText = 'Another Relic Prompt';
+  }
+  return prompt;
+}
+window.suggestRandomArtifactPrompt = suggestRandomArtifactPrompt;
+
+function clearMynaChat() {
+  const input = document.getElementById('myna-input');
+  if (input) input.value = '';
+  const container = document.getElementById('myna-messages');
+  if (container) {
+    container.innerHTML = `
+      <div class="myna-msg myna-bot" style="animation:none; opacity:1;">
+        <div class="myna-msg-meta">
+          <span class="myna-sender-name" style="color: var(--gold-light);">🦜 Golden Myna Companion</span>
+          <span class="myna-msg-time">ONLINE</span>
+        </div>
+        <div class="myna-msg-bubble">
+          <strong>Squawk! Greetings, Master!</strong> I am your wise AI companion. Ask me about Crystal Island, the
+          Golden Cave, the Jindamani Mantra, or ask me to generate 2D concept art &amp; 3D models! 🪶✨
+        </div>
+      </div>
+    `;
+    container.scrollTop = 0;
+  }
+}
+window.clearMynaChat = clearMynaChat;
 
 // =============================================================================
 // 5. MYNA 2D CONCEPT IMAGE GENERATOR (Nano Banana API / Concept Art Fallback)
@@ -333,9 +392,9 @@ async function triggerMynaLiveChat(userText, chatKey) {
       ? window.SangThongHybridAI.getLastError()
       : '';
     const detail = errHint ? ` <span style="opacity:0.75;font-size:10.5px;">(${escapeHtmlForMyna(errHint)})</span>` : '';
-    const fallbackReply = `Squawk! You asked "<em>${escapeHtmlForMyna(userText)}</em>" — Hybrid AI could not reach Cloud Gemini right now${detail}. Try quick chips [1]–[8] or type <code>generate image ...</code>! 🪶✨`;
+    const fallbackReply = `Squawk! You asked "<em>${escapeHtmlForMyna(userText)}</em>" — Hybrid AI could not reach Cloud Gemini right now${detail}. Tap 🎲 Random Relic Prompt or type <code>generate image ...</code>! 🪶✨`;
     appendMynaMessage(fallbackReply, 'bot');
-    showMynaFloatingBubble('Tap [1]–[8] or type "generate image ..." 🪶');
+    showMynaFloatingBubble('Tap 🎲 Random Prompt or type "generate image ..." 🪶');
     return;
   }
 
@@ -395,7 +454,7 @@ async function triggerMynaLiveChat(userText, chatKey) {
 
   if (!replyText) {
     const reasonHint = failReason ? ` (${failReason})` : '';
-    replyText = `Squawk! Could not reach live AI chat right now${reasonHint} — you can still use chips [1]–[8] or type "generate image ..." to sculpt 3D models anytime! 🪶✨`;
+    replyText = `Squawk! Could not reach live AI chat right now${reasonHint} — you can still tap 🎲 Random Relic Prompt or type "generate image ..." to sculpt 3D models anytime! 🪶✨`;
   }
 
   const safeHtml = escapeHtmlForMyna(replyText).replace(/\n/g, '<br>');
@@ -436,8 +495,15 @@ function extractImageUrlFromFalResult(data) {
   return '';
 }
 
+const ISOMETRIC_WHITE_SHADELESS_SUFFIX =
+  'isometric 3D view, single isolated object centered on a pure solid #FFFFFF white background, completely flat even diffuse studio lighting, shadeless unlit albedo colors, no shadows, no cast shadow, no drop shadow, no ambient occlusion, no rim lighting, no reflections, crisp clean silhouette for 3D reconstruction';
+
+function buildIsometric3DAssetPrompt(promptText) {
+  return `${String(promptText || '').trim()}, ${ISOMETRIC_WHITE_SHADELESS_SUFFIX}`;
+}
+
 async function generate2DConceptViaFal(falKey, promptText) {
-  const styledPrompt = `${promptText}, clean isolated object centered on dark studio background, photorealistic 3D sculpture concept art, dramatic rim lighting`;
+  const styledPrompt = buildIsometric3DAssetPrompt(promptText);
   const endpoints = ['fal-ai/flux-2-pro', 'fal-ai/nano-banana-2'];
   let failReason = '';
 
@@ -510,9 +576,26 @@ async function generate2DConceptViaFal(falKey, promptText) {
   return { url: '', failReason };
 }
 
+async function inlineRemoteImageForCoep(url) {
+  if (!url || !/^https?:\/\//i.test(url)) return url;
+  try {
+    const resp = await fetchWithTimeout(url, { mode: 'cors' }, 15000);
+    if (!resp.ok) return url;
+    const blob = await resp.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : url);
+      reader.onerror = () => resolve(url);
+      reader.readAsDataURL(blob);
+    });
+  } catch (_) {
+    return url;
+  }
+}
+
 async function triggerMynaImageGeneration(prompt) {
-  const statusMsg = `🎨 Generating 2D concept art: "<strong>${escapeHtmlForMyna(prompt)}</strong>"...`;
-  appendMynaMessage(statusMsg, 'bot');
+  const statusMsg = `<span class="myna-thinking-row"><span class="myna-spinner" aria-hidden="true"></span><span>🎨 กำลังสร้างภาพ 2D Concept Art: "<strong>${escapeHtmlForMyna(prompt)}</strong>"...</span></span>`;
+  const loadingEl = appendMynaMessage(statusMsg, 'bot');
   showMynaFloatingBubble('Painting your 2D concept art! 🎨');
 
   let imageUrl = '';
@@ -530,7 +613,7 @@ async function triggerMynaImageGeneration(prompt) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{
-              parts: [{ text: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1' }]
+              parts: [{ text: buildIsometric3DAssetPrompt(prompt) }]
             }],
             generationConfig: { responseModalities: ['IMAGE'] }
           })
@@ -560,7 +643,7 @@ async function triggerMynaImageGeneration(prompt) {
           'Authorization': 'Bearer ' + apiKey
         },
         body: JSON.stringify({
-          prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture',
+          prompt: buildIsometric3DAssetPrompt(prompt),
           model: 'gemini-2.5-flash-image',
           aspect_ratio: '1:1'
         })
@@ -579,7 +662,7 @@ async function triggerMynaImageGeneration(prompt) {
         failReason = describeApiFailure(resp.status, errTxt);
       }
     } else if (apiKey) {
-      // Single unified FAL_API_KEY -> fal-ai/nano-banana-2 (with fal-ai/nano-banana fallback)
+      // Single unified FAL_API_KEY -> fal-ai/flux-2-pro (with fal-ai/nano-banana-2 fallback)
       const res = await generate2DConceptViaFal(apiKey, prompt);
       if (res.url) {
         imageUrl = res.url;
@@ -593,7 +676,7 @@ async function triggerMynaImageGeneration(prompt) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          prompt: prompt + ', clean isolated object on dark studio background, 3D concept art for sculpture, square 1:1',
+          prompt: buildIsometric3DAssetPrompt(prompt),
           aspect_ratio: '1:1'
         })
       }, 25000);
@@ -606,9 +689,14 @@ async function triggerMynaImageGeneration(prompt) {
         }
       }
     }
+    if (imageUrl && /^https?:\/\//i.test(imageUrl)) {
+      imageUrl = await inlineRemoteImageForCoep(imageUrl);
+    }
   } catch (err) {
     failReason = (err && err.name === 'AbortError') ? 'Request timeout' : 'Network unavailable';
     console.warn('[Myna] Live 2D fallback to Concept Canvas:', err);
+  } finally {
+    removeMynaThinkingBubble(loadingEl);
   }
 
   if (!imageUrl) {
@@ -620,6 +708,9 @@ async function triggerMynaImageGeneration(prompt) {
   }
 
   appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel);
+  if (typeof window.openConceptImagePreview === 'function') {
+    window.openConceptImagePreview(imageUrl, prompt, sourceLabel);
+  }
   showMynaFloatingBubble('Concept art ready! Drag it into Slot E! 🪄');
 }
 
@@ -695,16 +786,52 @@ window.downloadImageFileToDevice = async function (imageUrl, nameHint = 'sangtho
   }
 };
 
+window.openConceptImagePreview = function (imageUrl, prompt, sourceLabel = '2D Concept Art') {
+  const modal = document.getElementById('image-preview-modal');
+  const img = document.getElementById('preview-concept-img');
+  const titleEl = document.getElementById('preview-concept-title');
+  const promptEl = document.getElementById('preview-concept-prompt');
+  const conjureBtn = document.getElementById('btn-preview-conjure');
+  const saveBtn = document.getElementById('btn-preview-save');
+  if (!modal || !img) return;
+
+  img.src = imageUrl || '';
+  if (titleEl) titleEl.textContent = `🎨 ${sourceLabel}`;
+  if (promptEl) promptEl.textContent = prompt || '';
+
+  if (conjureBtn) {
+    conjureBtn.onclick = () => {
+      window.closeConceptImagePreview();
+      if (typeof window.sendGeneratedImageToSlotE === 'function') {
+        window.sendGeneratedImageToSlotE(imageUrl, prompt);
+      }
+    };
+  }
+  if (saveBtn) {
+    saveBtn.onclick = () => {
+      window.downloadImageFileToDevice(imageUrl, prompt);
+    };
+  }
+  modal.style.display = 'flex';
+};
+
+window.closeConceptImagePreview = function () {
+  const modal = document.getElementById('image-preview-modal');
+  if (modal) modal.style.display = 'none';
+};
+
 function appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel) {
   if (typeof window.saveGeneratedImageToLocalBag === 'function') {
     window.saveGeneratedImageToLocalBag(imageUrl, prompt, sourceLabel);
   }
 
-  const container = document.getElementById('myna-chat-messages');
+  const container = document.getElementById('myna-messages') || document.getElementById('myna-chat-messages');
   if (!container) return;
 
   const wrapper = document.createElement('div');
-  wrapper.className = 'myna-msg bot';
+  wrapper.className = 'myna-msg myna-bot';
+  wrapper.style.animation = 'none';
+  wrapper.style.opacity = '1';
 
   const card = document.createElement('div');
   card.className = 'myna-gen-img-card';
@@ -714,15 +841,33 @@ function appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel) {
   const safePrompt = escapeHtmlForMyna(prompt);
   card.innerHTML = `
     <div style="font-size:11px; color:#facc15; font-weight:700; margin-bottom:4px;">🎨 ${escapeHtmlForMyna(sourceLabel)}</div>
-    <img class="myna-gen-img-preview" src="${imageUrl}" alt="${safePrompt}" draggable="true" />
-    <div style="font-size:11px; color:#e2e8f0; margin:5px 0 4px;">Saved to Local Vault • Drag into <b>Slot E</b> or click below!</div>
+    <img class="myna-gen-img-preview" crossorigin="anonymous" src="${imageUrl}" alt="${safePrompt}" draggable="true" />
+    <div style="font-size:11px; color:#e2e8f0; margin:5px 0 4px;">Saved to Local Vault • Drag onto sand or click below!</div>
     <div class="myna-gen-img-actions">
-      <button type="button" class="myna-send-e-btn">⚡ Send to Slot E (3D)</button>
+      <button type="button" class="myna-send-e-btn">⚡ Place &amp; Convert .py3s</button>
       <button type="button" class="myna-save-btn" title="Save PNG to your device">💾 Save</button>
     </div>
   `;
 
-  bindIdolImageDragHandlers(card, card.querySelector('img'), imageUrl, prompt);
+  const scrollChatBottom = () => {
+    container.scrollTo({ top: container.scrollHeight, behavior: 'auto' });
+  };
+  const previewImg = card.querySelector('img');
+  if (previewImg) {
+    previewImg.addEventListener('load', scrollChatBottom);
+    previewImg.addEventListener('click', () => {
+      window.openConceptImagePreview(previewImg.src || imageUrl, prompt, sourceLabel);
+    });
+    previewImg.addEventListener('error', () => {
+      if (previewImg.dataset.fallbackApplied) return;
+      previewImg.dataset.fallbackApplied = '1';
+      if (typeof renderProceduralConceptArt2D === 'function') {
+        previewImg.removeAttribute('crossorigin');
+        previewImg.src = renderProceduralConceptArt2D(prompt);
+      }
+    });
+  }
+  bindIdolImageDragHandlers(card, previewImg, imageUrl, prompt);
 
   const sendBtn = card.querySelector('.myna-send-e-btn');
   if (sendBtn) {
@@ -742,7 +887,10 @@ function appendGeneratedImageCardToMyna(imageUrl, prompt, sourceLabel) {
 
   wrapper.appendChild(card);
   container.appendChild(wrapper);
-  container.scrollTop = container.scrollHeight;
+  scrollChatBottom();
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(scrollChatBottom);
+  }
 }
 
 // Drag-and-drop image import directly into the Myna chat HUD
