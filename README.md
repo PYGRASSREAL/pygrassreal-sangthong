@@ -4,6 +4,10 @@
 
 🌐 **Live Demo (Firebase Hosting):** https://pygrassreal-sangthong.web.app
 
+### Demo Video
+
+https://github.com/user-attachments/assets/56aaf9e4-3fa2-48cd-86d8-8469558fcff7
+
 ---
 
 ## 🌟 Core Concept: From Prince Sang's Golden Transformation to a Modern Hybrid AI 3D Architecture
