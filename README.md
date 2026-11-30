@@ -1,8 +1,18 @@
-# 🐚 PyGrassReal SangThong
-### On-Device Hybrid Spatial AI for 3D Generation & Instant Web Hydration
-> **Built with Gemini 3.8 Flash, Chrome On-Device Gemini Nano, Firebase AI Logic & Three.js (`#BuildHybridAI 2026`)**
+# 🐚 PyGrassReal SangThong: Hybrid Spatial AI Studio
 
-🌐 **Live Demo (Firebase Hosting):** https://pygrassreal-sangthong.web.app
+[![Google & Firebase](https://img.shields.io/badge/Google_%26_Firebase-%23BuildHybridAI_2026-0284c7?style=for-the-badge&logo=firebase&logoColor=FFCA28)](https://pygrassreal-sangthong.web.app)
+[![Official Website](https://img.shields.io/badge/Official_Website-pygrassreal.ai-0284c7?style=for-the-badge&logo=googlechrome&logoColor=white)](https://pygrassreal.ai)  
+[![NVIDIA Inception](https://img.shields.io/badge/NVIDIA_Inception-Program_Member-76B900?style=for-the-badge&logo=nvidia&logoColor=white)](https://www.nvidia.com/en-us/startups/)
+[![IANA MIME](https://img.shields.io/badge/IANA_MIME-model%2Fvnd.pygrassreal.py3s-0284c7?style=for-the-badge)](https://www.iana.org/assignments/media-types/model/vnd.pygrassreal.py3s)  
+[![.py3s Format](https://img.shields.io/badge/.py3s_Format-Specification_%26_SDK-7c3aed?style=for-the-badge&logo=github&logoColor=white)](https://github.com/PYGRASSREAL/pygrassreal-py3s-format)
+[![License](https://img.shields.io/badge/License-Apache_2.0-22c55e?style=for-the-badge)](./LICENSE)
+
+> **Built for Google & Firebase `#BuildHybridAI 2026`**  
+> *On-Device Gemini Nano + Firebase AI Logic (App Check) + Real-Time 3DGS & `.py3s` Spatial Studio*  
+> Team: PyGrassReal Ai (Bangkok, Thailand)  
+> 🎮 **Play Live Studio:** https://pygrassreal-sangthong.web.app  
+> 🌐 **Official Website:** https://pygrassreal.ai  
+> 📦 **`.py3s` Format Spec & SDK:** https://github.com/PYGRASSREAL/pygrassreal-py3s-format
 
 ### Demo Video
 
