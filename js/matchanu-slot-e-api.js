@@ -101,24 +101,24 @@
     const val = String(rawKey || '').trim();
     if (!val) return { ok: true, provider: 'none' };
     if (/\s/.test(val)) {
-      return { ok: false, msg: '❌ คีย์มีช่องว่างหรือขึ้นบรรทัดใหม่ กรุณาลบช่องว่างออก' };
+      return { ok: false, msg: '❌ Key contains spaces or line breaks. Please remove whitespace.' };
     }
     if (val.startsWith('AIza')) {
       return /^AIza[0-9A-Za-z_-]{30,}$/.test(val)
         ? { ok: true, provider: 'gemini' }
-        : { ok: false, msg: '❌ รูปแบบ Gemini Key (AIza...) สั้นหรือไม่ครบถ้วน' };
+        : { ok: false, msg: '❌ Invalid Gemini key format (AIza... is too short or incomplete).' };
     }
     if (val.startsWith('pgr_')) {
       return /^pgr_[0-9A-Za-z_-]{16,}$/.test(val)
         ? { ok: true, provider: 'pgr' }
-        : { ok: false, msg: '❌ รูปแบบ PyGrassReal Key (pgr_...) ไม่ครบถ้วน' };
+        : { ok: false, msg: '❌ Invalid PyGrassReal key format (pgr_... is incomplete).' };
     }
     if (/^[0-9a-f-]{12,}:[0-9a-f]{16,}$/i.test(val) || /^(fal_|key_)[0-9A-Za-z_-]{16,}$/i.test(val)) {
       return { ok: true, provider: 'fal' };
     }
     return {
       ok: false,
-      msg: '❌ รูปแบบคีย์ไม่ถูกต้อง (fal.ai ต้องเป็น key_id:key_secret เช่น xxxxxxxx-xxxx...:xxxxxxxx...)'
+      msg: '❌ Invalid key format (fal.ai requires key_id:key_secret, e.g. xxxxxxxx-xxxx...:xxxxxxxx...)'
     };
   }
 
@@ -134,15 +134,15 @@
           signal: controller.signal
         });
         if (resp.ok) {
-          return { ok: true, kind: 'ok', msg: '✅ คีย์ fal.ai ถูกต้อง พร้อมใช้งาน 2D & 3D (เช็กฟรีไม่เสียเครดิต)' };
+          return { ok: true, kind: 'ok', msg: '✅ Valid fal.ai key — ready for 2D & 3D (free check, 0 credits used)' };
         }
         if (resp.status === 401 || resp.status === 403) {
-          return { ok: false, kind: 'err', msg: `❌ คีย์ fal.ai ไม่ถูกต้องหรือถูกยกเลิก (HTTP ${resp.status})` };
+          return { ok: false, kind: 'err', msg: `❌ Invalid or revoked fal.ai key (HTTP ${resp.status})` };
         }
         if (resp.status === 402) {
-          return { ok: false, kind: 'warn', msg: '⚠️ คีย์ถูกต้อง แต่บัญชี fal.ai เครดิตหมด (HTTP 402)' };
+          return { ok: false, kind: 'warn', msg: '⚠️ Key recognized, but fal.ai account credits are exhausted (HTTP 402)' };
         }
-        return { ok: true, kind: 'warn', msg: `⚠️ เช็กสถานะได้ HTTP ${resp.status} — บันทึกคีย์ไว้ให้แล้ว` };
+        return { ok: true, kind: 'warn', msg: `⚠️ Verification returned HTTP ${resp.status} — key saved locally` };
       }
 
       if (provider === 'gemini') {
@@ -151,17 +151,17 @@
           signal: controller.signal
         });
         if (resp.ok) {
-          return { ok: true, kind: 'ok', msg: '✅ คีย์ Gemini ถูกต้อง พร้อมใช้งาน' };
+          return { ok: true, kind: 'ok', msg: '✅ Valid Gemini key — ready to use' };
         }
         if (resp.status === 400 || resp.status === 401 || resp.status === 403) {
-          return { ok: false, kind: 'err', msg: `❌ คีย์ Gemini ไม่ถูกต้องหรือไม่มีสิทธิ์ใช้งาน (HTTP ${resp.status})` };
+          return { ok: false, kind: 'err', msg: `❌ Invalid or unauthorized Gemini key (HTTP ${resp.status})` };
         }
-        return { ok: true, kind: 'warn', msg: `⚠️ เช็กสถานะได้ HTTP ${resp.status} — บันทึกคีย์ไว้ให้แล้ว` };
+        return { ok: true, kind: 'warn', msg: `⚠️ Verification returned HTTP ${resp.status} — key saved locally` };
       }
 
-      return { ok: true, kind: 'ok', msg: '✅ รูปแบบคีย์ถูกต้อง บันทึกเรียบร้อย' };
+      return { ok: true, kind: 'ok', msg: '✅ Key format valid — saved' };
     } catch (_) {
-      return { ok: true, kind: 'warn', msg: '⚠️ เชื่อมต่อเช็กออนไลน์ไม่ได้ในขณะนี้ — บันทึกคีย์ไว้ชั่วคราวแล้ว' };
+      return { ok: true, kind: 'warn', msg: '⚠️ Unable to verify online right now — key saved locally' };
     } finally {
       clearTimeout(timer);
     }
@@ -209,7 +209,7 @@
       saveBtn.disabled = true;
       saveBtn.textContent = 'Checking...';
     }
-    setKeyValidationBanner('checking', '⏳ กำลังตรวจสอบสิทธิ์คีย์ (ฟรี ไม่เสียเครดิต)...');
+    setKeyValidationBanner('checking', '⏳ Verifying key permissions (free check, 0 credits used)...');
 
     try {
       const check = await verifyStudioKeyLive(val, fmt.provider);
