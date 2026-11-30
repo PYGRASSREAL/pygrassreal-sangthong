@@ -114,7 +114,14 @@ https://github.com/user-attachments/assets/56aaf9e4-3fa2-48cd-86d8-8469558fcff7
 
 ### 4. Built-in Hybrid AI & Unified Studio Key
 - **Myna Bird AI Chat works automatically** via Chrome On-Device Gemini Nano + Firebase AI Logic (protected by App Check).
-- Click **`🔑 Key`** at the top right of the Studio Panel to enter **one unified Studio Key** (or drag and drop `sangthong-api.txt`) for both Cloud 2D Art and Slot E `.py3s` 3D sculpting (`localStorage`), with automatic local fallback when left blank.
+- **Local demo.** Leave the Studio Key blank to try local 2D concept generation and Pixel-3DGS relief. You can try both without a fal.ai account, API key, or credits.
+
+#### Optional cloud setup with fal.ai
+
+1. Sign in to fal.ai, open the [API Keys dashboard](https://fal.ai/dashboard/keys), and choose **Create Key**. Give it a name, select the **API** permission preset, and copy the key.
+2. In SangThong, open **Preview 3D**, click **🔑 Key** in the top-right Studio panel, then paste your fal.ai API key and click **Save & Apply**. You can also import `sangthong-api.txt` by dragging it into the key dialog. The browser stores the key locally and uses it for cloud 2D art and Slot E `.py3s` sculpting.
+
+**Cloud billing.** When you use your own key, fal.ai deducts usage from your account’s prepaid credits. Add credits to your fal.ai account if your balance is too low. [fal.ai billing details](https://fal.ai/docs/documentation/model-apis/pricing)
 
 ---
 
